@@ -1,0 +1,19 @@
+{
+  // The shared dev container (github.com/donverduyn/devcontainer): tools, agents, extensions,
+  // volumes and setup come from the image. Here, only what is this project's.
+  "name": "tsnlint",
+  // The newest release: initialize.sh fetches it as the container opens, and a rebuild uses it.
+  "image": "ghcr.io/donverduyn/devcontainer:latest",
+  // On this machine, before the container starts: the newest image fetched, Docker signed in to
+  // ghcr.io first where it must be, or what to run.
+  "initializeCommand": "sh .devcontainer/initialize.sh",
+  "workspaceFolder": "/workspaces/tsnlint",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/tsnlint,type=bind",
+  // Runs after the image's own setup.
+  "postCreateCommand": "pnpm install",
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}

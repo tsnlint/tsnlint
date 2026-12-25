@@ -1,0 +1,4 @@
+# The repository's packages as one pnpm workspace, one lockfile (pnpm-lock.yaml): @tsnlint/core,
+# and the @tsnlint/* packages beside it as they come.
+packages:
+  - packages/*

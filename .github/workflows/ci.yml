@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # npm trusted publishing: npm takes GitHub's OIDC token instead of an npm token, and adds
+      # provenance (each release built here, from its commit).
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --depth=1 origin +refs/tags/*:refs/tags/*
+
+      - uses: ./.github/actions/node
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The format check, then every package's type check, lint, tests and build.
+      - name: Check
+        run: pnpm check
+
+      # Each package releases on its own (semantic-release-monorepo: only the commits that touch
+      # it count), tagged by its folder: core-v*.
+      - name: Dry Run Semantic Release & Pack
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for pkg in core; do
+            cd "$GITHUB_WORKSPACE/packages/$pkg"
+            VERSION=$(pnpm exec semantic-release --dry-run | grep "The next release version is" | awk '{print $NF}')
+            [ -n "$VERSION" ] || continue
+            # Named as the tag (.releaserc.json's assets).
+            rm -rf /tmp/releases/$pkg
+            mkdir -p /tmp/releases/$pkg
+            npm pack --pack-destination /tmp/releases/$pkg
+            cd /tmp/releases/$pkg
+            mv *.tgz $pkg-v$VERSION.tgz
+            tar -xzf $pkg-v$VERSION.tgz
+            zip -r $pkg-v$VERSION.zip package
+            rm -rf package
+          done
+
+      - name: Release with semantic-release
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for pkg in core; do
+            (cd packages/$pkg && pnpm exec semantic-release)
+          done

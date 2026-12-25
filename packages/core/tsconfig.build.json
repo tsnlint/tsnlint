@@ -1,0 +1,16 @@
+{
+  // The published package: src/ as ES modules in dist/, with declarations, each import's `.ts`
+  // written as `.js`. The tests are left out.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "@tsnlint/core",
+  "version": "0.0.0-semantically-released",
+  "description": "Lint rules on TypeScript 7 with ESLint's semantics, run on TypeScript 7's own API: rule sets named per folder in tsnlint.config.ts, directives, bulk suppressions, the tsnlint command, and the host an editor runs.",
+  "keywords": [
+    "typescript",
+    "typescript-7",
+    "tsgo",
+    "lint",
+    "linter"
+  ],
+  "license": "MIT",
+  "author": "Don Verduyn (https://donverduyn.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsnlint/tsnlint.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/tsnlint/tsnlint/issues"
+  },
+  "homepage": "https://github.com/tsnlint/tsnlint/tree/main/packages/core#readme",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "tsnlint": "./bin/tsnlint.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.22"
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && tsc -b && tsc -p tsconfig.build.json --noCheck",
+    "prepack": "pnpm run build",
+    "typecheck": "tsc -b",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test src/",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
+  },
+  "peerDependencies": {
+    "@typescript/native": "npm:typescript@~7.1.2",
+    "effect": "^4.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@~7.1.2",
+    "effect": "^4.1.5"
+  }
+}

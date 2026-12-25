@@ -1,0 +1,6 @@
+// Every package's project, so `tsc -b` at the root type-checks them all and an editor finds them.
+// It holds no files and no options of its own: a package's tsconfig.json extends tsconfig.base.json.
+{
+  "files": [],
+  "references": [{ "path": "packages/core" }]
+}
