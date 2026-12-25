@@ -13,29 +13,53 @@ Rule sets are packages of their own and import nothing of tsnlint: they fit the 
 
 ## Development
 
-A pnpm workspace (`pnpm@11`, Node 24.22 or later).
+A pnpm workspace, checked with turbo.
 
 ```sh
 pnpm install
-pnpm check     # the format check, then every package's type check, lint, tests and build
+pnpm check     # every package's type check, lint, format check, tests and build (turbo.json)
 ```
 
-Packages type-check and build with TypeScript 7 (`@typescript/native`); ESLint's typescript-eslint
-reads TypeScript 6, at the root.
+Private packages hold the workspace's own tooling: `common-tsconfig` (the compiler options, and
+the editor's TypeScript 7), `common-eslint-config` (the ESLint and Oxlint layers) and
+`common-tsnlint` (the generic rules on TypeScript 7, which each `tsnlint.config.ts` names). tsnlint
+lints itself with them, and with its own command.
 
-The dev container (`.devcontainer/`) is the shared one from
-[donverduyn/devcontainer](https://github.com/donverduyn/devcontainer); the repository needs none of
-it to build.
+### Dev container
+
+Open the repository in VS Code and pick **Dev Containers: Reopen in Container**. The image is built
+on your machine from `.devcontainer/` alone, with no login; the first build takes a few minutes. It
+brings Node, pnpm, GitHub's CLI, Claude Code, and this repository's own tooling, built from source:
+
+- **`.devcontainer/extensions/`**: VS Code extensions. `claude-link` shares the window's language
+  servers with Claude Code, `tsgo-link` makes the editor's TypeScript 7 server available to the
+  rules on TypeScript 7 (shown in the editor, judged by `@tsnlint/core`) and to ESLint,
+  `claude-sessions` resumes sessions left open, and `late-start` starts extensions that VS Code gave
+  up on while its window was hidden.
+- **`.devcontainer/plugins/`**: Claude Code plugins. `dev-container` holds the extensions' MCP
+  servers and the hooks; the `relay-claude-*` plugins report the editor's errors to Claude Code.
+
+They are private packages of the workspace, so `pnpm run check` covers them and nothing publishes
+them. Rebuild the container after changing one. Logins and caches are kept in Docker volumes named
+after the folder.
 
 ## Releasing
 
 Push conventional commits to `main`: CI releases each package with semantic-release, tagged by its
-folder (`core-v1.2.3`), and publishes it with npm's trusted publishing, so no npm token is stored.
+folder (`core-v1.2.3`), and publishes it with npm's trusted publishing. A machine needs access to
+push to GitHub, and no npm login.
 
-A new package needs one step by hand first, as npm lets a package trust CI only once it exists: a
-maintainer of the npm organization `tsnlint` publishes a placeholder of it, then has it trust this
-repository's `.github/workflows/ci.yml` (`npm trust`), and adds its folder to the workflow's
-`for pkg in` lists. A trust setting not used within two days expires.
+A **new public package** needs one step by hand first, as npm lets a package trust CI only once it
+exists. The dev container says so when it opens. A maintainer of the npm organization `tsnlint`,
+with two-factor authentication on npm:
+
+1. adds the package's folder to the `for pkg in` lists in `.github/workflows/ci.yml` and to the
+   root's `release` script;
+2. runs `pnpm run npm:setup`, which logs in to npm, publishes a placeholder and has the package
+   trust `ci.yml`, asking before each;
+3. releases from CI **within two days**: a trust setting not used by then expires. Then, or when npm
+   says one exists already: `npm trust list <package>`, `npm trust revoke <package> --id <id>`, and
+   run the setup again.
 
 ## Licence
 

@@ -26,8 +26,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The format check, then every package's type check, lint, tests and build.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ github.ref_name }}-
+            turbo-${{ runner.os }}-
+
+      # Every package's type check, lint, format check, tests and build (turbo.json).
       - name: Check
+        env:
+          # Type-aware lint rules over a whole package need more than Node's default heap.
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm check
 
       # Each package releases on its own (semantic-release-monorepo: only the commits that touch

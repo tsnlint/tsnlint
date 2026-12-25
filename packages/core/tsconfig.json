@@ -1,9 +1,9 @@
 {
-  // Everything type-checked, nothing written (`tsc -b`, TypeScript 7): the runtime and its tests.
+  // Everything type-checked, nothing written (`tsc -b`): the runtime, its tests and the configs.
   // tsconfig.build.json writes the sources into dist/.
-  "extends": "../../tsconfig.base.json",
+  "extends": "@tsnlint/common-tsconfig/node.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src", "eslint.config.ts", "oxlint.config.ts", "tsnlint.config.ts"]
 }

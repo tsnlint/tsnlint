@@ -1,19 +1,77 @@
 {
-  // The shared dev container (github.com/donverduyn/devcontainer): tools, agents, extensions,
-  // volumes and setup come from the image. Here, only what is this project's.
+  // Built on your machine from this folder: Dockerfile makes the VS Code extensions (extensions/)
+  // and Claude Code's plugins (plugins/) from source. Nothing needs a login.
   "name": "tsnlint",
-  // The newest release: initialize.sh fetches it as the container opens, and a rebuild uses it.
-  "image": "ghcr.io/donverduyn/devcontainer:latest",
-  // On this machine, before the container starts: the newest image fetched, Docker signed in to
-  // ghcr.io first where it must be, or what to run.
-  "initializeCommand": "sh .devcontainer/initialize.sh",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+    // Node as the root's versions.env has it, pnpm as package.json's packageManager; the node
+    // Feature below too.
+    "args": { "NODE_VERSION": "26.13.1", "PNPM_VERSION": "11.28.11" }
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/node:2": { "version": "26.13.1", "pnpmVersion": "11.28.11" }
+  },
+  "remoteUser": "vscode",
+  "init": true,
   "workspaceFolder": "/workspaces/tsnlint",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/tsnlint,type=bind",
-  // Runs after the image's own setup.
-  "postCreateCommand": "pnpm install",
+  "containerEnv": {
+    "DEVCONTAINER_WORKSPACE": "${containerWorkspaceFolder}",
+    // Claude Code stays at the image's version.
+    "DISABLE_AUTOUPDATER": "1",
+    // .claude.json inside the ~/.claude volume, not beside it.
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
+  "remoteEnv": {
+    "EDITOR": "code",
+    // Last, the workspace's own commands (bin/workspace-bin.sh), so they shadow nothing.
+    "PATH": "/opt/agents/bin:/home/vscode/.local/share/pnpm/bin:${containerEnv:PATH}:/home/vscode/.local/share/workspace-bin"
+  },
+  // Logins, settings and caches, kept across rebuilds in the project's own volumes.
+  "mounts": [
+    "source=${localWorkspaceFolderBasename}-claude,target=/home/vscode/.claude,type=volume",
+    "source=${localWorkspaceFolderBasename}-gh,target=/home/vscode/.config/gh,type=volume",
+    "source=${localWorkspaceFolderBasename}-pnpm-store,target=/home/vscode/.local/share/pnpm/store,type=volume",
+    "source=${localWorkspaceFolderBasename}-node-modules,target=/workspaces/tsnlint/node_modules,type=volume"
+  ],
+  "postCreateCommand": "bash /opt/devcontainer/bin/setup.sh",
+  "waitFor": "postCreateCommand",
+  // In a terminal as a window attaches: gh signed in with the host's git credential, which VS Code
+  // relays only while a window is attached (bin/gh-login.sh); then names a public package npm does
+  // not have yet, which CI cannot publish until a maintainer runs `pnpm run npm:setup`.
+  "postAttachCommand": "bash /opt/devcontainer/bin/gh-login.sh; node scripts/npm-setup.mts --status || true",
+  "portsAttributes": {
+    "8890-8893": {
+      "label": "Local extensions' servers (MCP; tsgo-link's ESLint sessions on 8893)",
+      "onAutoForward": "ignore"
+    }
+  },
   "customizations": {
     "vscode": {
-      "extensions": []
+      "extensions": [
+        "/opt/devcontainer/extensions/claude-sessions.vsix",
+        "/opt/devcontainer/extensions/late-start.vsix",
+        "/opt/devcontainer/extensions/claude-link.vsix",
+        "/opt/devcontainer/extensions/tsgo-link.vsix",
+        "dbaeumer.vscode-eslint",
+        "oxc.oxc-vscode",
+        "esbenp.prettier-vscode",
+        "typescriptteam.native-preview",
+        "dakara.dakara-foldplus",
+        "Gruntfuggly.todo-tree",
+        "YoavBls.pretty-ts-errors",
+        "Orta.vscode-twoslash-queries",
+        "effectful-tech.effect-vscode"
+      ],
+      "settings": {
+        // TypeScript 7, the build `tsc` runs (common-tsconfig's bin/editor.mts links it). Here, at
+        // machine level: the extension takes a workspace's own only once picked by hand.
+        "js/ts.experimental.useTsgo": true,
+        "js/ts.tsdk.path": "node_modules/.typescript7"
+      }
     }
   }
 }

@@ -23,6 +23,7 @@
   "type": "module",
   "exports": {
     ".": {
+      "tsnlint-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
@@ -50,16 +51,20 @@
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm run clean && tsc -b && tsc -p tsconfig.build.json --noCheck",
     "prepack": "pnpm run build",
-    "typecheck": "tsc -b",
-    "lint": "eslint . --max-warnings 0",
-    "test": "node --test src/",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
+    "typecheck": ". ../../scripts/gentle.sh && tsc -b",
+    "lint": ". ../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0 && node bin/tsnlint.js",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
+    "test": ". ../../scripts/gentle.sh && node --test src/",
+    "check": ". ../../scripts/gentle.sh && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test && pnpm run build"
   },
   "peerDependencies": {
     "@typescript/native": "npm:typescript@~7.1.2",
     "effect": "^4.1.5"
   },
   "devDependencies": {
+    "@tsnlint/common-tsconfig": "workspace:*",
     "@types/node": "^26.6.11",
     "@typescript/native": "npm:typescript@~7.1.2",
     "effect": "^4.1.5"

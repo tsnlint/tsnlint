@@ -13,8 +13,7 @@
 // outside it (another VS Code extension's) resolves as before. A workspace naming none gets no
 // hook. It works on Node 24.22, VS Code's, and later.
 import fs from "node:fs"
-// registerHooks: experimental on Node 24 and 26, the one in-thread resolve hook (register() is
-// deprecated on 26).
+// eslint-disable-next-line n/no-unsupported-features/node-builtins -- experimental on Node 24 and 26, the one in-thread resolve hook: register() is deprecated on 26
 import { registerHooks } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"

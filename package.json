@@ -3,32 +3,37 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.28.11",
-  "engines": {
-    "node": ">=24.22"
-  },
   "scripts": {
-    "check": "prettier --check . && pnpm -r --workspace-concurrency=1 run check",
-    "typecheck": "pnpm -r run typecheck",
-    "lint": "pnpm -r run lint",
-    "test": "pnpm -r run test",
-    "build": "pnpm -r run build",
+    "check": ". scripts/gentle.sh && turbo run check --concurrency=${GENTLE_JOBS:-1}",
+    "build": ". scripts/gentle.sh && turbo run build --concurrency=${GENTLE_JOBS:-1}",
+    "typecheck": ". scripts/gentle.sh && turbo run typecheck --concurrency=${GENTLE_JOBS:-1}",
+    "lint": ". scripts/gentle.sh && turbo run lint --concurrency=${GENTLE_JOBS:-1}",
+    "test": ". scripts/gentle.sh && turbo run test --concurrency=${GENTLE_JOBS:-1}",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "postinstall": "node packages/common-tsconfig/bin/editor.mts && cd packages/common-eslint-config && effect-tsgo patch --typescript",
+    "release": "pnpm --filter ./packages/core exec semantic-release",
+    "package": "pnpm --filter './.devcontainer/extensions/*' run package",
+    "npm:setup": "node scripts/npm-setup.mts"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@effect/language-service": "^0.87.5",
+    "@effect/tsgo": "^0.79.0",
     "@semantic-release/commit-analyzer": "13.0.1",
     "@semantic-release/github": "12.0.11",
     "@semantic-release/npm": "13.2.0",
     "@semantic-release/release-notes-generator": "14.1.1",
+    "@tsnlint/common-eslint-config": "workspace:*",
     "@types/node": "^26.6.11",
     "conventional-changelog-conventionalcommits": "^8.0.0",
     "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.10.1",
     "semantic-release": "25.0.9",
     "semantic-release-monorepo": "8.0.2",
+    "turbo": "^2.11.13",
     "typescript": "~6.0.3",
-    "typescript-eslint": "~8.76.0"
+    "typescript-7": "npm:typescript@~7.1.2"
   }
 }

@@ -1,0 +1,20 @@
+# Only what the dev container's image is built from. At the root, not beside the Dockerfile: Dev
+# Containers builds from a generated copy elsewhere, where a Dockerfile.dockerignore is not found.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches
+!scripts/gentle.sh
+!packages/common-eslint-config
+!packages/common-tsnlint
+!packages/core
+!packages/common-tsconfig
+!.devcontainer/bin
+!.devcontainer/extensions
+!.devcontainer/plugins
+!.devcontainer/versions.env
+**/node_modules
+**/dist
+**/*.vsix
+**/.turbo

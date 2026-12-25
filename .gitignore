@@ -15,6 +15,7 @@ coverage/
 Thumbs.db
 .idea/
 *.swp
+*.swo
 
 # Environment variables
 .env
@@ -24,3 +25,9 @@ Thumbs.db
 # Caches
 .cache/
 .eslintcache
+
+# Turborepo's cache and task logs
+.turbo/
+
+# The dev container's built extensions
+*.vsix

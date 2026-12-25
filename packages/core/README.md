@@ -93,4 +93,7 @@ one `@typescript/native` bundles.
 The host the command line runs is this package's API too: `connect(pipe, { info })` judges the
 snapshots of a TypeScript 7 language server over an API session on it, so an editor shows the
 findings over the program its own server already holds, without starting a second one. `info`
-asks for the information rules too, which only an editor shows.
+asks for the information rules too, which only an editor shows. The repository's dev container
+does so in VS Code with its
+[tsgo-link](https://github.com/tsnlint/tsnlint/tree/main/.devcontainer/extensions/tsgo-link)
+extension, and for Claude Code with its relay.
