@@ -16,10 +16,10 @@ jobs:
       id-token: write
 
     steps:
+      # The whole history and every tag, which semantic-release reads.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: git fetch --depth=1 origin +refs/tags/*:refs/tags/*
 
       - uses: ./.github/actions/node
 
