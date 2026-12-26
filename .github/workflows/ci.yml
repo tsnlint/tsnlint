@@ -49,7 +49,7 @@ jobs:
         run: |
           for pkg in core; do
             cd "$GITHUB_WORKSPACE/packages/$pkg"
-            VERSION=$(pnpm exec semantic-release --dry-run | grep "The next release version is" | awk '{print $NF}')
+            VERSION=$(pnpm exec semantic-release --dry-run | grep -i "next release version is" | awk '{print $NF}')
             [ -n "$VERSION" ] || continue
             # Named as the tag (.releaserc.json's assets).
             rm -rf /tmp/releases/$pkg
