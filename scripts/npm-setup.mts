@@ -57,7 +57,8 @@ const stateOf = async (name: string): Promise<State> => {
     if (response.status === 404) return "missing"
     if (!response.ok) return "unknown"
     const { versions = {} } = (await response.json()) as { versions?: Record<string, unknown> }
-    return Object.keys(versions).some((version) => version !== PLACEHOLDER)
+    // Below any release: ours, and the stub npm adds for staged publishing (0.0.0-stage).
+    return Object.keys(versions).some((version) => !version.startsWith("0.0.0-"))
       ? "released"
       : "placeholder"
   } catch {
@@ -86,7 +87,8 @@ const publishPlaceholder = ({ manifest }: Package): boolean => {
       JSON.stringify({ name, version: PLACEHOLDER, description, license, repository }, null, 2),
     )
     fs.writeFileSync(path.join(folder, "README.md"), `# ${name}\n\n${description}\n`)
-    return run("npm", ["publish", "--access", "public"], folder)
+    // npm publishes a prerelease only under a named tag; the first release takes `latest`.
+    return run("npm", ["publish", "--access", "public", "--tag", "setup"], folder)
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
