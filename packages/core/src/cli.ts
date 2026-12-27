@@ -2,15 +2,15 @@
 // project its tsconfig.json lists in `references` (or itself, listing none) opened in one session
 // of TypeScript 7's API, every file of the package judged by the rule sets of the tsnlint.config.ts
 // nearest above it (none without one), their findings printed as ESLint prints them, the exit code
-// 1 on a finding. No type check: that is `tsc -b`'s. The editor's findings are the tsgo-link
-// extension's, from the same host. The package's bulk suppressions
+// 1 on a finding. No type check: that is `tsc -b`'s. An editor's findings come from
+// the same host, over the program its own server holds (`--lsp`). The package's bulk suppressions
 // (tsnlint-suppressions.json, ESLint's format and rules: the host's suppressions.ts) are applied,
 // written and pruned with ESLint's flags; an entry nothing uses fails the run (exit code 2), as
 // ESLint's does, unless --pass-on-unpruned-suppressions.
 //
 //   tsnlint [--suppress-all | --suppress-rule RULE... | --prune-suppressions]
 //           [--pass-on-unpruned-suppressions] [tsconfig.json]
-import fs from "node:fs"
+//   tsnlint --lsp [--stdio]     a language server answering a file's findings (lsp.ts)
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { API } from "@typescript/native/async"
@@ -28,19 +28,8 @@ import {
   written,
   type Finding,
 } from "./index.ts"
-
-/**
- * The project's own TypeScript 7 build where it links one, `node_modules/.typescript7/tsc`, the
- * nearest above `folder` (a project patching TypeScript 7, as Effect's build does, links it there for
- * its editor and type checks alike); none where it links none, and the API starts the one
- * @typescript/native bundles. TSNLINT_TSC, set, names the executable instead.
- */
-const typescript7 = (folder: string): string | undefined => {
-  const link = path.join(folder, "node_modules", ".typescript7", "tsc")
-  if (fs.existsSync(link)) return link
-  const parent = path.dirname(folder)
-  return parent === folder ? undefined : typescript7(parent)
-}
+import { serve } from "./lsp.ts"
+import { chosen } from "./typescript7.ts"
 
 /** The paths a read tsconfig.json's `references` name, none when it names none. */
 const referencesOf = (read: unknown): ReadonlyArray<string> =>
@@ -59,10 +48,12 @@ const referencesOf = (read: unknown): ReadonlyArray<string> =>
         .map((reference) => reference.path)
     : []
 
-/** The command's flags, ESLint's for bulk suppressions, and its tsconfig.json. */
+/** The command's flags, ESLint's for bulk suppressions, `--lsp`'s, and its tsconfig.json. */
 const ARGUMENTS = parseArgs({
   allowPositionals: true,
   options: {
+    lsp: { type: "boolean", default: false },
+    stdio: { type: "boolean", default: false },
     "suppress-all": { type: "boolean", default: false },
     "suppress-rule": { type: "string", multiple: true, default: [] },
     "prune-suppressions": { type: "boolean", default: false },
@@ -92,8 +83,7 @@ const main = async (): Promise<number> => {
   }
   const { values, positionals } = ARGUMENTS
   const cwd = packageOf(process.cwd())
-  const given = process.env.TSNLINT_TSC
-  const tsserverPath = given !== undefined && given !== "" ? given : typescript7(cwd)
+  const tsserverPath = chosen(cwd)
   const api = new API(tsserverPath === undefined ? { cwd } : { cwd, tsserverPath })
 
   /** The projects a tsconfig.json stands for: its references' projects, or itself with none. */
@@ -191,4 +181,5 @@ const main = async (): Promise<number> => {
   return findings.length > 0 ? 1 : 0
 }
 
-process.exitCode = await main()
+if (ARGUMENTS.values.lsp) serve(process.stdin, process.stdout)
+else process.exitCode = await main()

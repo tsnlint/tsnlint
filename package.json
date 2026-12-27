@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "postinstall": "node packages/common-tsconfig/bin/editor.mts && cd packages/common-eslint-config && effect-tsgo patch --typescript",
-    "release": "pnpm --filter ./packages/core exec semantic-release",
+    "release": "pnpm --filter ./packages/core --filter ./packages/vscode exec semantic-release",
     "package": "pnpm --filter './.devcontainer/extensions/*' run package",
     "npm:setup": "node scripts/npm-setup.mts"
   },

@@ -76,6 +76,7 @@ As ESLint settles its own, alike for every rule set:
 ```
 tsnlint [--suppress-all | --suppress-rule RULE... | --prune-suppressions]
         [--pass-on-unpruned-suppressions] [tsconfig.json]
+tsnlint --lsp
 ```
 
 Run from a package's folder, it opens every project its `tsconfig.json` lists in `references` (or
@@ -90,10 +91,24 @@ one `@typescript/native` bundles.
 
 ## In an editor
 
-The host the command line runs is this package's API too: `connect(pipe, { info })` judges the
-snapshots of a TypeScript 7 language server over an API session on it, so an editor shows the
-findings over the program its own server already holds, without starting a second one. `info`
-asks for the information rules too, which only an editor shows. The repository's dev container
-does so in VS Code with its
-[tsgo-link](https://github.com/tsnlint/tsnlint/tree/main/.devcontainer/extensions/tsgo-link)
-extension, and for Claude Code with its relay.
+In VS Code, the [tsnlint extension](https://github.com/tsnlint/tsnlint/tree/main/packages/vscode)
+shows the findings as you type. It runs the package's own tsnlint as `tsnlint --lsp`.
+
+`tsnlint --lsp` is a language server on stdin and stdout, in a process of its own, for any editor. It
+answers `textDocument/diagnostic` (pull diagnostics) with a file's findings, the information rules'
+too, which only an editor shows. The program it judges is held by one of two TypeScript 7 servers:
+
+- **one it starts**, by default, found as the command line finds its own. It is sent the editor's
+  documents as they change, so unsaved text is judged. Its type errors are not passed on.
+- **the editor's own**, for a client that initializes with
+  `"initializationOptions": { "session": "client" }`, so there is no second one. The client asks its
+  server for an API session (`custom/initializeAPISession`) and hands over the pipe with the request
+  `tsnlint/session`, `{ "pipe": "…" }`, again each time that server restarts. It asks for a file's
+  findings once its server has read the edit, by answering for the file, say: no diagnostics are
+  advertised to it, as asked for sooner they would be the older text's.
+
+A running server reads a changed `tsnlint.config.ts` again, but keeps the modules it imports as it
+first loaded them: restart it after changing a rule's source.
+
+The host both run is this package's API too: `connect(pipe, { info })` judges the snapshots of a
+TypeScript 7 language server over an API session on it.

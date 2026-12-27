@@ -6,7 +6,8 @@ line, and the host an editor runs over its own TypeScript 7 server.
 
 | Package                          |                                                                      |
 | -------------------------------- | -------------------------------------------------------------------- |
-| [`@tsnlint/core`](packages/core) | The runtime: the `tsnlint` command and the API an editor host calls. |
+| [`@tsnlint/core`](packages/core) | The runtime: the `tsnlint` command, its language server (`tsnlint --lsp`) and the API an editor host calls. |
+| [`tsnlint`](packages/vscode) | The VS Code extension: runs a project's own tsnlint and shows its findings. Each [release](https://github.com/tsnlint/tsnlint/releases) of it (`vscode-v*`) has its `.vsix`. |
 
 Rule sets are packages of their own and import nothing of tsnlint: they fit the shape it runs
 (`packages/core/src/ruleSet.ts`).
@@ -48,6 +49,12 @@ after the folder.
 Push conventional commits to `main`: CI releases each package with semantic-release, tagged by its
 folder (`core-v1.2.3`), and publishes it with npm's trusted publishing. A machine needs access to
 push to GitHub, and no npm login.
+
+The VS Code extension (`packages/vscode`) is released the same way, to GitHub alone: its release
+`vscode-v1.2.3` has the extension as `tsnlint-1.2.3.vsix`, at
+`https://github.com/tsnlint/tsnlint/releases/download/vscode-v1.2.3/tsnlint-1.2.3.vsix`. Download it
+by its tag: GitHub's "latest" release is whichever package was released last.
+`pnpm --filter tsnlint run package` builds one of your own, `packages/vscode/tsnlint.vsix`.
 
 A **new public package** needs one step by hand first, as npm lets a package trust CI only once it
 exists. The dev container says so when it opens. A maintainer of the npm organization `tsnlint`,
