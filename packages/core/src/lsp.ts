@@ -13,6 +13,11 @@
 //   documents as they change, so unsaved text is judged. It is asked for the file's report before a
 //   judging: answering it, it has read every change sent before. Its own errors are not passed on.
 //
+// A `textDocument/diagnostic` may carry the file's `text` beside its `textDocument`, which is not in
+// the protocol: for a client that knows the text before its TypeScript 7 server does, one passing on
+// what another program just wrote. The file is judged as reading that (session.ts). A version
+// before this one leaves it unread, and judges what the server holds.
+//
 // The protocol is on stdout, so what a rule set writes to the console goes to stderr. It ends with
 // its client: on `exit`, or as its input closes.
 import { spawn } from "node:child_process"
@@ -235,7 +240,8 @@ export const serve = (input: Readable, output: Writable): void => {
       await MutableRef.get(own)?.connection.sendRequest("textDocument/diagnostic", {
         textDocument: { uri },
       })
-      const findings = await judging.findingsIn(file)
+      const text = at(params, "text")
+      const findings = await judging.findingsIn(file, typeof text === "string" ? text : undefined)
       return { kind: "full", items: findings.map(diagnostic) }
     } catch (error) {
       throw new ResponseError(ErrorCodes.InternalError, `${file}: ${said(error)}`)
