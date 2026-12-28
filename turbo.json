@@ -5,7 +5,8 @@
   "globalPassThroughEnv": ["CI", "GENTLE_MEMORY", "VITEST_MAX_WORKERS", "NODE_OPTIONS"],
   "tasks": {
     "check": {
-      "dependsOn": ["^check"]
+      "dependsOn": ["^check"],
+      "outputs": ["dist/**"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]
