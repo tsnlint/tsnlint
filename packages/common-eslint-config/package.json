@@ -16,7 +16,7 @@
     "node": ">=24.22"
   },
   "scripts": {
-    "lint": ". ../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0 && tsnlint",
+    "lint": ". ../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": ". ../../scripts/gentle.sh && tsc -b",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
@@ -32,7 +32,6 @@
     "@eslint/json": "^2.1.2",
     "@html-eslint/eslint-plugin": "^0.70.0",
     "@oxlint/migrate": "1.99.0",
-    "@tsnlint/common-tsnlint": "workspace:*",
     "@typescript-eslint/utils": "~8.76.0",
     "@typescript/native": "npm:typescript@~7.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
@@ -64,7 +63,6 @@
     "@types/confusing-browser-globals": "^1.0.3",
     "@types/node": "^26.6.11",
     "@tsnlint/common-tsconfig": "workspace:*",
-    "@tsnlint/core": "workspace:*",
     "effect": "^4.1.5"
   }
 }

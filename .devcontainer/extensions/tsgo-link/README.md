@@ -6,7 +6,7 @@ TypeScript 7 and ESLint. The server is the one VS Code already runs, the workspa
 `typescriptteam.native-preview`), so neither starts one of its own.
 
 - **The rules on TypeScript 7**: each file judged by the rule sets of the `tsnlint.config.ts`
-  nearest above it (common-tsnlint's generic ones, and any other rule set), by tsnlint's
+  nearest above it (in this repository, core's example rule set; any rule set elsewhere), by tsnlint's
   host (`@tsnlint/core`, bundled), which knows no rule set and none of them it. It opens
   an API session on the server each time the server starts and, as each TypeScript file's
   diagnostics come back, adds the rules' findings in a diagnostics collection of their own

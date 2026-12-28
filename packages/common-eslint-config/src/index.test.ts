@@ -145,7 +145,7 @@ test("the TypeScript guards, with type information from the project's tsconfig",
   spares(found, "src/b.ts", "no-shadow")
 })
 
-test("no cycle; no undeclared package; the zones left to TypeScript 7", async () => {
+test("no cycle; no undeclared package; a module reached only through its index.ts", async () => {
   const root = project({
     "src/modules/a/index.ts": 'export { inner } from "./inner.ts"\n',
     "src/modules/a/inner.ts": "export const inner = 1\n",
@@ -165,11 +165,10 @@ test("no cycle; no undeclared package; the zones left to TypeScript 7", async ()
   // Linted with ESLint's cwd the project's and the process's this package's, as an editor
   // linting from the repository would: the zones must still be the project's paths.
   const found = await lint(root, imports(root), ["src"])
-  // A module reached only through its index.ts is the generic rule set's no-restricted-paths on
-  // TypeScript 7 (common-tsnlint's src/rules/rules.test.ts judges these fixtures): ESLint's
-  // is off.
-  spares(found, "src/modules/b/index.ts", "import-x/no-restricted-paths")
-  spares(found, "src/main.ts", "import-x/no-restricted-paths")
+  reports(found, "src/modules/b/index.ts", "import-x/no-restricted-paths")
+  spares(found, "src/modules/b/through.ts", "import-x/no-restricted-paths")
+  spares(found, "src/modules/a/index.ts", "import-x/no-restricted-paths")
+  reports(found, "src/main.ts", "import-x/no-restricted-paths")
   reports(found, "src/x.ts", "import-x/no-cycle")
   reports(found, "src/z.ts", "import-x/no-extraneous-dependencies")
 })
@@ -228,8 +227,106 @@ test("imports with component modules: what is in a module's own folder by ./, an
   reports(found, "src/modules/Page/Down.ts", named)
   reports(found, "src/modules/Page/DownAlias.ts", named)
   reports(found, "src/modules/Page/modules/Card/Up.ts", named)
-  // From below, an ancestor's top is its service file alone, and its stylesheet: the zones,
-  // judged on TypeScript 7 (common-tsnlint's src/rules/rules.test.ts).
+  // From below, an ancestor's top is its service file alone, and its stylesheet: the zones.
+  const zoned = "import-x/no-restricted-paths"
+  ;[
+    "src/modules/Page/Page.ts",
+    "src/modules/Page/Page.service.ts",
+    "src/modules/Page/Draws.ts",
+    "src/modules/Page/modules/Card/Card.ts",
+    "src/modules/Page/modules/Card/Up.ts",
+    "src/modules/Page/modules/Card/Styled.ts",
+  ].forEach((file) => {
+    spares(found, file, zoned)
+  })
+  reports(found, "src/modules/Page/modules/Card/Bypass.ts", zoned)
+  reports(found, "src/modules/Page/modules/Card/Drawn.ts", zoned)
+})
+
+test("imports with component modules: modules apart, the services below them", async () => {
+  const files = {
+    "src/services/index.ts": [
+      'export * as S from "./s/index.ts"',
+      'export * as T from "./t/index.ts"',
+      "",
+    ].join("\n"),
+    "src/services/s/index.ts": 'export { s } from "./s.ts"\n',
+    "src/services/s/s.ts": "export const s = 1\n",
+    "src/services/t/index.ts": 'import { s } from "../s/index.ts"\nexport const t = s\n',
+    "src/services/u/index.ts": 'import { s } from "../s/s.ts"\nexport const u = s\n',
+    "src/services/v/index.ts":
+      'import { page } from "../../modules/Page/index.ts"\nexport const v = page\n',
+    "src/services/w/index.ts":
+      'import { card } from "../../components/Card.ts"\nexport const w = card\n',
+    "src/services/x/index.ts": 'import { S } from "../index.ts"\nexport const x = S\n',
+    "src/components/Card.ts": 'import { S } from "../services/index.ts"\nexport const card = S.s\n',
+    "src/components/Bad.ts":
+      'import { page } from "../modules/Page/index.ts"\nexport const bad = page\n',
+    "src/modules/Page/index.ts": 'export { page } from "./Page.ts"\n',
+    "src/modules/Page/Page.ts": [
+      'import { card } from "../../components/Card.ts"',
+      'import { S, T } from "../../services/index.ts"',
+      "export const page = card + S.s + T.t",
+      "",
+    ].join("\n"),
+    "src/modules/Page/through.ts":
+      'import { s } from "../../services/s/index.ts"\nexport const p = s\n',
+    "src/modules/Other/index.ts":
+      'import { page } from "../Page/index.ts"\nexport const other = page\n',
+    "src/App.ts": 'import { page } from "./modules/Page/index.ts"\nexport const app = page\n',
+  }
+  const zoned = "import-x/no-restricted-paths"
+  const root = project(files)
+  const found = await lint(root, imports(root, { componentModules: true }), ["src"])
+  // A module reads the services through their entry and the shared components; a service reads
+  // another through its own entry; App reads the modules.
+  ;[
+    "src/modules/Page/Page.ts",
+    "src/App.ts",
+    "src/components/Card.ts",
+    "src/services/s/s.ts",
+    "src/services/t/index.ts",
+    "src/services/index.ts",
+  ].forEach((file) => {
+    spares(found, file, zoned)
+  })
+  // A module imports no other module, and the services only through their entry; a component
+  // imports no module; a service imports no module or component, another service only through
+  // its entry, never the services' entry.
+  ;[
+    "src/modules/Other/index.ts",
+    "src/modules/Page/through.ts",
+    "src/components/Bad.ts",
+    "src/services/u/index.ts",
+    "src/services/v/index.ts",
+    "src/services/w/index.ts",
+    "src/services/x/index.ts",
+  ].forEach((file) => {
+    reports(found, file, zoned)
+  })
+  // Without it (src/modules/ holding modules of any kind), modules import each other's entries.
+  const plain = project(files)
+  const without = await lint(plain, imports(plain), ["src"])
+  spares(without, "src/modules/Other/index.ts", zoned)
+  spares(without, "src/services/v/index.ts", zoned)
+})
+
+test("imports: the zones judge a package's own `#/` aliases where they land", async () => {
+  const root = project({
+    "package.json": JSON.stringify({
+      name: "fixture",
+      private: true,
+      type: "module",
+      imports: { "#/*": "./src/*.ts" },
+    }),
+    "src/modules/a/index.ts": 'export { a } from "./a.ts"\n',
+    "src/modules/a/a.ts": "export const a = 1\n",
+    "src/modules/b/index.ts": 'import { a } from "#/modules/a/index"\nexport const b = a\n',
+    "src/modules/c/index.ts": 'import { a } from "#/modules/a/a"\nexport const c = a\n',
+  })
+  const found = await lint(root, imports(root), ["src"])
+  spares(found, "src/modules/b/index.ts", "import-x/no-restricted-paths")
+  reports(found, "src/modules/c/index.ts", "import-x/no-restricted-paths")
 })
 
 test("imports: no `../`; the package's own `#/` aliases instead, wherever they land", async () => {
@@ -616,7 +713,7 @@ test("the state rule: the process's facilities at entry points, a library's cont
   // too), the module's top's, nor either function's push into the context's subscriptions
   assert.equal(count("src/extension.ts"), 3)
   // the process's facilities are the state rule's to place, and immutable-data leaves them
-  // (judged on TypeScript 7: common-tsnlint's src/rules/rules.test.ts)
+  // (below, "immutable-data: …")
   // a test sets the environment freely
   assert.equal(count("src/setup.test.ts"), 0)
 })
@@ -732,12 +829,86 @@ test("functional: no class but the platform's, no this, let, mutation or loop, n
   assert.equal(count("functional/no-this-expressions"), 1)
   assert.equal(count("functional/no-let"), 1)
   assert.equal(count("functional/no-loop-statements"), 1)
-  // the array filled in place is immutable-data's, judged on TypeScript 7
-  // (common-tsnlint's src/rules/rules.test.ts): ESLint's is off
-  assert.equal(count("functional/immutable-data"), 0)
+  // the array filled in place; not the DOM element changed through its own interface
+  assert.equal(count("functional/immutable-data"), 1)
   assert.equal(count("functional/prefer-tacit"), 1)
   // forEach runs a side effect per element; an arrow calling a function is prefer-tacit's
   spares(found, "src/functional.ts", "unicorn/no-for-each")
   spares(found, "src/functional.ts", "unicorn/no-array-callback-reference")
   spares(found, "src/functional.ts", "functional/no-mixed-types")
+})
+
+test("immutable-data: the process's facilities and a library's object left alone, a fixture's own container not", async () => {
+  const root = project({
+    "src/platform.d.ts": [
+      "declare const process: {",
+      "  env: Record<string, string | undefined>",
+      "  exitCode: number | undefined",
+      "  on(signal: string, handler: () => void): void",
+      "}",
+      "interface ExtensionContext {",
+      "  readonly subscriptions: Array<{ dispose(): void }>",
+      "}",
+      "",
+    ].join("\n"),
+    "src/extension.ts": [
+      "export function activate(context: ExtensionContext): void {",
+      "  context.subscriptions.push({ dispose: () => undefined })",
+      '  process.on("SIGTERM", () => undefined)',
+      "}",
+      "export function helper(context: ExtensionContext): void {",
+      "  context.subscriptions.push({ dispose: () => undefined })",
+      "  process.exitCode = 1",
+      '  process.env["MODE"] = "x"',
+      "}",
+      "",
+    ].join("\n"),
+  })
+  const found = await lint(root, [...javascript(), ...typescript(root)], ["src"])
+  // Only the two pushes into the fixture's own context type (VS Code's is a package's, which it
+  // leaves too).
+  assert.equal(
+    found["src/extension.ts"]?.filter((rule) => rule === "functional/immutable-data").length,
+    2,
+  )
+})
+
+test("immutable-data: an array filled in place, not a DOM element through its own interface", async () => {
+  const root = project({
+    "src/functional.ts": [
+      "export function fill(items: ReadonlyArray<number>): ReadonlyArray<number> {",
+      "  const out: Array<number> = []",
+      "  out.push(...items)",
+      "  return out",
+      "}",
+      "export function sorted(items: ReadonlyArray<number>): ReadonlyArray<number> {",
+      "  return [...items].sort()",
+      "}",
+      "export function paint(element: HTMLElement): void {",
+      '  element.style.color = "red"',
+      '  element.dataset["shade"] = "dark"',
+      "}",
+      "export function mark(seen: Map<string, number>, at: { count: number }): void {",
+      '  seen.set("a", 1)',
+      "  at.count += 1",
+      "  delete at.count",
+      "  Object.assign(at, { count: 2 })",
+      "}",
+      "export class Box {",
+      "  public value = 0",
+      "  public constructor() {",
+      "    this.value = 1",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  })
+  const found = await lint(root, [...javascript(), ...typescript(root)], ["src"])
+  // The push, the map's set, the counter and the delete; not the copy sorted, the DOM element, the
+  // field a constructor sets, nor Object.assign, whose root, `Object`, is the lib's
+  // ObjectConstructor.
+  assert.equal(
+    found["src/functional.ts"]?.filter((rule) => rule === "functional/immutable-data").length,
+    4,
+  )
 })

@@ -1,8 +1,8 @@
-// The zones of a package's imports (the lint config's imports layer): each folder
+// The zones of a package's imports (the imports layer's import-x/no-restricted-paths): each folder
 // of root/src/modules/ a module reached from outside it only through its index.ts, and an app's
-// layers when its modules are its components (ImportOptions.componentModules in index.ts). Judged
-// on TypeScript 7 by the rule set's no-restricted-paths; here, not in index.ts, so the rule set
-// loads none of ESLint's plugins.
+// layers when its modules are its components (ImportOptions.componentModules in index.ts). The
+// workspace's own conventions, judged by ESLint again since 2026-12-28 (a port to TypeScript 7
+// judged them from 2026-12-25).
 import fs from "node:fs"
 import path from "node:path"
 

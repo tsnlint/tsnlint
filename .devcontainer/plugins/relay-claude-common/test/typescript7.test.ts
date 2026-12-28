@@ -51,7 +51,7 @@ before(() => {
 const RULES_PROJECT = fs.mkdtempSync(
   path.join(fs.realpathSync(os.tmpdir()), "relay-claude-common-rules-"),
 )
-const MUTATING = path.join(RULES_PROJECT, "src/mutating.ts")
+const FLAGGED = path.join(RULES_PROJECT, "src/flagged.ts")
 
 before(() => {
   fs.mkdirSync(path.join(RULES_PROJECT, "src"))
@@ -61,18 +61,34 @@ before(() => {
   )
   const files: Readonly<Record<string, string>> = {
     "package.json": JSON.stringify({ name: "relay-rules-fixture", type: "module" }),
+    // A rule set of its own, built with @tsnlint/config: every `flagged()` call reported.
     "tsnlint.config.ts": [
-      'import { generic } from "@tsnlint/common-tsnlint/rules"',
-      "export default [generic(import.meta.dirname)]",
+      'import { isCallExpression, isIdentifier, type Node } from "@typescript/native/ast"',
+      'import { findingAt, ruleSet } from "@tsnlint/config"',
+      "const calls = (node: Node): ReadonlyArray<Node> => [",
+      '  ...(isCallExpression(node) && isIdentifier(node.expression) && node.expression.text === "flagged" ? [node] : []),',
+      "  ...[...node.childrenIter()].flatMap(calls),",
+      "]",
+      "export default [",
+      "  ruleSet({",
+      '    name: "fixture",',
+      "    root: import.meta.dirname,",
+      "    rules: [",
+      "      {",
+      "        judge: () => (file) =>",
+      '          calls(file).map((one) => findingAt(file, one, "no-flagged", "flagged() is called")),',
+      "      },",
+      "    ],",
+      "  }),",
+      "]",
     ].join("\n"),
     "tsconfig.json": JSON.stringify({
       compilerOptions: { strict: true, noEmit: true, target: "ES2023", module: "ESNext" },
       include: ["src/**/*.ts"],
     }),
-    "src/mutating.ts": [
-      "interface Point { x: number }",
-      "export const move = (point: Point): void => { point.x = 1 }",
-    ].join("\n"),
+    "src/flagged.ts": ["const flagged = (): number => 1", "export const value = flagged()"].join(
+      "\n",
+    ),
   }
   Object.entries(files).forEach(([file, text]) => {
     fs.writeFileSync(path.join(RULES_PROJECT, file), text)
@@ -192,7 +208,7 @@ describe("TypeScript 7 behind the relay", { timeout: 120_000 }, () => {
 
   it("pushes the package's own rules beside the server's errors", async (t) => {
     const session = await relayed(t, RULES_PROJECT)
-    const uri = `file://${MUTATING}`
+    const uri = `file://${FLAGGED}`
     session.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -201,15 +217,15 @@ describe("TypeScript 7 behind the relay", { timeout: 120_000 }, () => {
           uri,
           languageId: "typescript",
           version: 1,
-          text: fs.readFileSync(MUTATING, "utf8"),
+          text: fs.readFileSync(FLAGGED, "utf8"),
         },
       },
     })
     const pushed = await session.next(
-      (message) => pushedFor(uri)(message) && codesOf(message).includes("immutable-data"),
+      (message) => pushedFor(uri)(message) && codesOf(message).includes("no-flagged"),
       90_000,
     )
-    assert.match(textsOf(pushed).join("\n"), /Modifying an existing object/u)
+    assert.match(textsOf(pushed).join("\n"), /flagged\(\) is called/u)
   })
 
   it("still pushes no diagnostics of its own: the reason the relay exists", async (t) => {
