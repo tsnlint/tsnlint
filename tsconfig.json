@@ -12,7 +12,7 @@
       "path": "packages/common-eslint-config"
     },
     {
-      "path": "packages/common-tsnlint"
+      "path": "packages/config"
     },
     {
       "path": "packages/core"

@@ -81,12 +81,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5
@@ -114,12 +108,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5
@@ -145,12 +133,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.12
@@ -163,12 +145,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5
@@ -190,9 +166,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
       '@tsnlint/core':
         specifier: workspace:*
         version: link:../../../packages/core
@@ -233,9 +206,9 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../../../packages/common-tsconfig
-      '@tsnlint/common-tsnlint':
+      '@tsnlint/config':
         specifier: workspace:*
-        version: link:../../../packages/common-tsnlint
+        version: link:../../../packages/config
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.12
@@ -272,9 +245,6 @@ importers:
       '@oxlint/migrate':
         specifier: 1.99.0
         version: 1.99.0
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../common-tsnlint
       '@typescript-eslint/utils':
         specifier: ~8.76.0
         version: 8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(typescript@7.1.2)
@@ -351,9 +321,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../common-tsconfig
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../core
       '@types/confusing-browser-globals':
         specifier: ^1.0.3
         version: 1.0.3
@@ -366,34 +333,40 @@ importers:
 
   packages/common-tsconfig: {}
 
-  packages/common-tsnlint:
+  packages/config:
     dependencies:
+      minimatch:
+        specifier: ^11.0.9
+        version: 11.0.21
+    devDependencies:
+      '@tsnlint/common-eslint-config':
+        specifier: workspace:*
+        version: link:../common-eslint-config
+      '@tsnlint/common-tsconfig':
+        specifier: workspace:*
+        version: link:../common-tsconfig
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.12
       '@typescript/native':
         specifier: npm:typescript@~7.1.2
         version: typescript@7.1.2
       effect:
         specifier: ^4.1.5
         version: 4.1.5
-      minimatch:
-        specifier: ^11.0.9
-        version: 11.0.21
-    devDependencies:
-      '@tsnlint/common-tsconfig':
-        specifier: workspace:*
-        version: link:../common-tsconfig
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../core
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.12
 
   packages/core:
     dependencies:
+      '@tsnlint/config':
+        specifier: workspace:*
+        version: link:../config
       vscode-jsonrpc:
         specifier: ^10.0.2
         version: 10.0.2
     devDependencies:
+      '@tsnlint/common-eslint-config':
+        specifier: workspace:*
+        version: link:../common-eslint-config
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../common-tsconfig
@@ -415,12 +388,6 @@ importers:
       '@tsnlint/common-tsconfig':
         specifier: workspace:*
         version: link:../common-tsconfig
-      '@tsnlint/common-tsnlint':
-        specifier: workspace:*
-        version: link:../common-tsnlint
-      '@tsnlint/core':
-        specifier: workspace:*
-        version: link:../core
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5

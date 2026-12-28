@@ -42,18 +42,24 @@ jobs:
         run: pnpm check
 
       # Each package releases on its own (semantic-release-monorepo: only the commits that touch
-      # it count), tagged by its folder: core-v*, vscode-v*.
+      # it count), tagged by its folder: config-v*, core-v*, vscode-v*. config goes first: core
+      # depends on it, by the version config is released as (scripts/release-dependencies.mts,
+      # which reads the version written here, /tmp/release-versions/<pkg>, for one about to be).
       - name: Dry Run Semantic Release & Pack
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for pkg in core; do
+          for pkg in config core; do
             cd "$GITHUB_WORKSPACE/packages/$pkg"
             VERSION=$(pnpm exec semantic-release --dry-run | grep -i "next release version is" | awk '{print $NF}')
             [ -n "$VERSION" ] || continue
             # Named as the tag (.releaserc.json's assets).
             rm -rf /tmp/releases/$pkg
             mkdir -p /tmp/releases/$pkg
+            # Beside the release's assets, not among them.
+            mkdir -p /tmp/release-versions
+            echo "$VERSION" > /tmp/release-versions/$pkg
+            node "$GITHUB_WORKSPACE/scripts/release-dependencies.mts" $pkg
             npm pack --pack-destination /tmp/releases/$pkg
             cd /tmp/releases/$pkg
             mv *.tgz $pkg-v$VERSION.tgz
@@ -82,7 +88,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for pkg in core; do
+          for pkg in config core; do
+            # A package the dry run found a release for (the pack above wrote its dependencies).
+            if [ -f /tmp/release-versions/$pkg ]; then node scripts/release-dependencies.mts $pkg; fi
             (cd packages/$pkg && pnpm exec semantic-release)
           done
           # After core, whose `tsnlint --lsp` it runs.

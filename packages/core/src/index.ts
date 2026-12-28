@@ -2,8 +2,9 @@
 // rather than in ESLint. The host judges a project, the program the editor's language server holds
 // (the tsgo-link extension, Claude Code's relay: `connect`) or a session of the command line's
 // (`tsnlint`, src/cli.ts), by the rule sets the nearest tsnlint.config.ts above each file
-// names. It knows no rule set, and no rule set imports it: a rule set only fits its shape
-// (ruleSet.ts). It began in react-runtime's repository (2026-12-21), for that framework's rules.
+// names. It knows no rule set, and no rule set imports it: a rule set fits the shape
+// @tsnlint/config defines (re-exported from ruleSet.ts), on which it is built. It began in
+// react-runtime's repository (2026-12-21), for that framework's rules.
 export { CONFIG_FILE, configFolderOf, ruleSetsOf } from "./config.ts"
 export { DIRECTIVE, FILE_DIRECTIVE, UNUSED_DIRECTIVE } from "./directives.ts"
 export { relativeTo, ruleParts, type Finding } from "./finding.ts"

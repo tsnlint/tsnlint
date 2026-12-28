@@ -30,7 +30,9 @@ const ruleSets = Object.freeze([rules, local(import.meta.dirname)])
 export default ruleSets
 ```
 
-A rule set imports nothing of tsnlint; it only fits its shape (`src/ruleSet.ts`):
+A rule set needs nothing of tsnlint: its shape is defined by
+[`@tsnlint/config`](https://github.com/tsnlint/tsnlint/tree/main/packages/config), which this
+package re-exports (`RuleSet`, `RuleSetOptions`, `RuleSetAnalysis`, `RuleFinding`, `Trees`):
 
 ```ts
 interface RuleSet {
@@ -42,6 +44,10 @@ interface RuleSet {
 
 `analysis` receives a project of TypeScript 7's API and answers a file's findings (`findingsIn`,
 the editor's, asked lazily) or those of every file kept (`findings`, the command line's).
+`@tsnlint/config`'s `ruleSet()` builds one from rules, each a judge of a file and the globs it
+judges; its README shows how to build and publish a `tsnlint-config` of your own.
+[`example/rules.ts`](https://github.com/tsnlint/tsnlint/tree/main/packages/core/example/rules.ts)
+is a small one, which tsnlint judges itself by.
 
 A config may import the workspace's own packages by name. Where those resolve to their sources only
 under an export condition of the workspace's (`"exports": { "my-source": "./src/index.ts", … }`),

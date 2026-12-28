@@ -7,7 +7,7 @@
 !patches
 !scripts/gentle.sh
 !packages/common-eslint-config
-!packages/common-tsnlint
+!packages/config
 !packages/core
 !packages/common-tsconfig
 !.devcontainer/bin

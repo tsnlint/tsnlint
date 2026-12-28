@@ -6,11 +6,13 @@ line, and the host an editor runs over its own TypeScript 7 server.
 
 | Package                          |                                                                      |
 | -------------------------------- | -------------------------------------------------------------------- |
+| [`@tsnlint/config`](packages/config) | What a rule set is built with: its shape, a builder and the default globs. No rules: build your own `tsnlint-config` on it. |
 | [`@tsnlint/core`](packages/core) | The runtime: the `tsnlint` command, its language server (`tsnlint --lsp`) and the API an editor host calls. |
 | [`tsnlint`](packages/vscode) | The VS Code extension: runs a project's own tsnlint and shows its findings. Each [release](https://github.com/tsnlint/tsnlint/releases) of it (`vscode-v*`) has its `.vsix`. |
 
-Rule sets are packages of their own and import nothing of tsnlint: they fit the shape it runs
-(`packages/core/src/ruleSet.ts`).
+Rule sets are packages of their own, built on `@tsnlint/config`, which defines the shape tsnlint
+runs; they need nothing of `@tsnlint/core`. `packages/core/example/` is one, small, which tsnlint
+judges itself by.
 
 ## Development
 
@@ -22,9 +24,8 @@ pnpm check     # every package's type check, lint, format check, tests and build
 ```
 
 Private packages hold the workspace's own tooling: `common-tsconfig` (the compiler options, and
-the editor's TypeScript 7), `common-eslint-config` (the ESLint and Oxlint layers) and
-`common-tsnlint` (the generic rules on TypeScript 7, which each `tsnlint.config.ts` names). tsnlint
-lints itself with them, and with its own command.
+the editor's TypeScript 7) and `common-eslint-config` (the ESLint and Oxlint layers). tsnlint lints
+itself with them, and `@tsnlint/core` with its own command too, over the example rule set.
 
 ### Dev container
 
@@ -49,6 +50,11 @@ after the folder.
 Push conventional commits to `main`: CI releases each package with semantic-release, tagged by its
 folder (`core-v1.2.3`), and publishes it with npm's trusted publishing. A machine needs access to
 push to GitHub, and no npm login.
+
+`@tsnlint/config` is released before `@tsnlint/core`, which depends on it. In the repository core
+names it as `workspace:*`; before core is packed or published, CI writes the version config was
+last released as, `^1.2.3` (`scripts/release-dependencies.mts`, from its newest `config-v*` tag or
+the release it is about to make), as `npm publish` does not replace pnpm's `workspace:` ranges.
 
 The VS Code extension (`packages/vscode`) is released the same way, to GitHub alone: its release
 `vscode-v1.2.3` has the extension as `tsnlint-1.2.3.vsix`, at

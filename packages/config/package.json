@@ -1,0 +1,73 @@
+{
+  "name": "@tsnlint/config",
+  "version": "0.0.0-semantically-released",
+  "description": "What a rule set for tsnlint is built with: the shape @tsnlint/core runs, a builder matching files to globs as ESLint does, and the default globs. No rules: build your own tsnlint-config on it.",
+  "keywords": [
+    "typescript",
+    "typescript-7",
+    "tsgo",
+    "lint",
+    "linter",
+    "tsnlint"
+  ],
+  "license": "MIT",
+  "author": "Don Verduyn (https://donverduyn.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsnlint/tsnlint.git",
+    "directory": "packages/config"
+  },
+  "bugs": {
+    "url": "https://github.com/tsnlint/tsnlint/issues"
+  },
+  "homepage": "https://github.com/tsnlint/tsnlint/tree/main/packages/config#readme",
+  "type": "module",
+  "exports": {
+    ".": {
+      "tsnlint-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.22"
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && tsc -b && tsc -p tsconfig.build.json --noCheck",
+    "prepack": "pnpm run build",
+    "typecheck": ". ../../scripts/gentle.sh && tsc -b",
+    "lint": ". ../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
+    "test": ". ../../scripts/gentle.sh && node --test src/",
+    "check": ". ../../scripts/gentle.sh && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "minimatch": "^11.0.9"
+  },
+  "peerDependencies": {
+    "@typescript/native": "npm:typescript@~7.1.2",
+    "effect": "^4.1.5"
+  },
+  "devDependencies": {
+    "@tsnlint/common-eslint-config": "workspace:*",
+    "@tsnlint/common-tsconfig": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@~7.1.2",
+    "effect": "^4.1.5"
+  }
+}

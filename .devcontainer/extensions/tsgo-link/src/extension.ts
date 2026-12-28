@@ -1,7 +1,7 @@
 // TSGo Link: the editor's TypeScript 7 server (Effect's build, the one the editor already
 // runs) made available to the rules on TypeScript 7 and to ESLint. The rules are the rule sets
-// each package's tsnlint.config.ts names (common-tsnlint's generic ones, and any other rule
-// set), reported through that server; ESLint gets sessions on it (sessions.ts).
+// each package's tsnlint.config.ts names (in this repository, core's example rule set; any rule
+// set elsewhere), reported through that server; ESLint gets sessions on it (sessions.ts).
 //
 // It gets the TypeScript 7 extension's API (its activation answers it) and, each time the server
 // starts, an API session on it (custom/initializeAPISession, TypeScript 7.1's API over the pipe it

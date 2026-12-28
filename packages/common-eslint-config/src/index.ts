@@ -47,11 +47,11 @@ import baselineJs from "eslint-plugin-baseline-js"
 import n from "eslint-plugin-n"
 import globals from "globals"
 import { configs as typescriptEslint } from "typescript-eslint"
-import { moduleFolders, SOURCES, TYPESCRIPT } from "@tsnlint/common-tsnlint/rules"
 import { apiOptions } from "./tsgoLink.ts"
 import { plugin as workspacePlugin } from "./plugin.ts"
+import { moduleFolders, zonesOf } from "./zones.ts"
 
-export { SOURCES, TYPESCRIPT } from "@tsnlint/common-tsnlint/rules"
+export { foldersIn, moduleFolders, zonesOf, type Zone } from "./zones.ts"
 
 // V8 collects ESLint's old space once it holds 1.5x what was in use after the last collection,
 // not the default's ~4x, so each linted file's trees and types do not pile up uncollected. Set
@@ -73,6 +73,11 @@ export type Layer = Array<Linter.Config>
 function frozen<T extends object>(value: T): T {
   return Object.freeze(value)
 }
+
+/** The files a layer judges by default, as ESLint's `files` globs: every source file. */
+export const SOURCES = frozen(["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"])
+/** The TypeScript files alone. */
+export const TYPESCRIPT = frozen(["**/*.{ts,mts,cts,tsx}"])
 
 export const TESTS = frozen(["**/*.test.{js,mjs,ts,tsx}", "**/test/**/*.{js,mjs,ts,tsx}"])
 
@@ -464,6 +469,31 @@ function stateScope(root: string): "all" | "module" {
  * options the code takes.
  */
 /**
+ * What immutable-data leaves to the state rule: a library's object, changed through its own
+ * interface wherever code holds one, a value of a type a package declares (a React ref, VS Code's
+ * objects) or the platform's lib does (a DOM element, a URL), but the language's containers
+ * (arrays, tuples, maps, sets, records, object types), which are data. eslint-plugin-functional's
+ * type specifiers, by where a type is declared and its printed name.
+ */
+const LIBRARY_TYPES = frozen([
+  frozen({ from: "package" as const }),
+  frozen({
+    from: "lib" as const,
+    pattern: "^",
+    ignorePattern: frozen([
+      String.raw`^(?:Readonly)?(?:Array|Map|Set|WeakMap|WeakSet)\b`,
+      String.raw`^(?:Record|Partial|Required|Pick|Omit|Object)\b`,
+      String.raw`\[\]$`,
+      "^readonly ",
+      "^[[{]",
+    ]),
+  }),
+])
+
+/** The process's facilities immutable-data leaves alone, which no-foreign-mutation places. */
+const PROCESS_FACILITIES = frozen(["process.env.*", "process.exitCode", "process.title"])
+
+/**
  * The classes TypeScript keeps, none of them state: those Effect asks for (its services and GraphQL
  * middleware, its schemas' and data's classes), a service made by a `Service<X>(key, make)`
  * factory, an abstract one (`Service<X, Shape>(key)`, written `abstract class` or not:), Effect's
@@ -537,10 +567,16 @@ export function typescript(root: string, files: Linter.Config["files"] = TYPESCR
         ...everyRule(functional, "functional"),
         "functional/no-classes": ["error", { ignoreCodePattern: PLATFORM_CLASSES }],
         "functional/no-class-inheritance": ["error", { ignoreCodePattern: PLATFORM_CLASSES }],
-        // Judged on TypeScript 7 by the generic rule set's immutable-data with these options
-        // (common-tsnlint's src/rules/immutableData.ts: its LIBRARY_TYPES, PROCESS_FACILITIES),
-        // which a package names in its tsnlint.config.ts: the same findings, faster.
-        "functional/immutable-data": "off",
+        // No data changed in place, but a library's object (LIBRARY_TYPES) and the process's
+        // facilities (PROCESS_FACILITIES), which no-foreign-mutation keeps to tests and entry
+        // points.
+        "functional/immutable-data": [
+          "error",
+          {
+            ignoreAccessorPattern: PROCESS_FACILITIES,
+            overrides: [{ specifiers: LIBRARY_TYPES, disable: true }],
+          },
+        ],
       },
     },
   ]
@@ -745,6 +781,7 @@ export function imports(
   { files = SOURCES, componentModules = false }: ImportOptions = {},
 ): Layer {
   const workspace = workspaceRoot(root)
+  const zones = zonesOf(root, componentModules)
   const packageDir = workspace === undefined || workspace === root ? [root] : [root, workspace]
   return [
     {
@@ -785,10 +822,11 @@ export function imports(
         "import-x/no-cycle": ["error", { ignoreExternal: true }],
         // The project's own package.json and the workspace root's (above).
         "import-x/no-extraneous-dependencies": ["error", { packageDir }],
-        // The zones (common-tsnlint's src/rules/zones.ts) are judged on TypeScript 7 by the generic
-        // rule set's no-restricted-paths, which a package names in its tsnlint.config.ts with this
-        // layer's `files` and `componentModules`: the same findings, faster.
-        "import-x/no-restricted-paths": "off",
+        // Each module reached through its entry, and an app's layers with `componentModules`
+        // (src/zones.ts), written from the package's folder; off with no zone (no src/modules/),
+        // as the rule takes no empty list.
+        "import-x/no-restricted-paths":
+          zones.length === 0 ? "off" : ["error", { zones, basePath: root }],
       },
     },
     {

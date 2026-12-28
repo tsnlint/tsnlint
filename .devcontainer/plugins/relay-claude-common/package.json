@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "rolldown -c",
-    "lint": ". ../../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0 && tsnlint",
+    "lint": ". ../../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": ". ../../../scripts/gentle.sh && tsc -b",
     "format": "prettier --write . --ignore-path ../../../.prettierignore",
@@ -33,6 +33,6 @@
     "@tsnlint/common-tsconfig": "workspace:*",
     "ws": "^8.23.1",
     "@tsnlint/common-eslint-config": "workspace:*",
-    "@tsnlint/common-tsnlint": "workspace:*"
+    "@tsnlint/config": "workspace:*"
   }
 }
