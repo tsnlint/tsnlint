@@ -24,7 +24,8 @@ if [ -d .githooks ]; then
 fi
 
 if [ -f pnpm-lock.yaml ]; then
-  pnpm install --frozen-lockfile \
+  # Unattended: a node_modules volume kept from another store or pnpm is purged without asking.
+  pnpm install --frozen-lockfile --config.confirm-modules-purge=false </dev/null \
     || echo "setup: pnpm install failed: run it by hand at the repository root" >&2
   bash "$HOME_OF_IMAGE/bin/workspace-bin.sh" sync \
     || echo "setup: workspace-bin.sh sync failed: no workspace commands on PATH" >&2

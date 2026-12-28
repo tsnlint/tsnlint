@@ -23,7 +23,12 @@
     // Claude Code stays at the image's version.
     "DISABLE_AUTOUPDATER": "1",
     // .claude.json inside the ~/.claude volume, not beside it.
-    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // pnpm's store is the pnpm-store volume, named so pnpm does not pick one of its own: it can
+    // hard link nothing from there into the node_modules volume (another mount), so it would fall
+    // back to .pnpm-store in the workspace, and then offer to purge node_modules for the change.
+    // Packages are copied from the volume instead.
+    "pnpm_config_store_dir": "/home/vscode/.local/share/pnpm/store"
   },
   "remoteEnv": {
     "EDITOR": "code",
