@@ -21,4 +21,5 @@ restarts. It runs the workspace's own code, so it stays off in a workspace you h
 rule's own source, which a running tsnlint keeps as it first loaded it. The **tsnlint** output
 channel says which tsnlint runs, and each file's findings and time.
 
-Other extensions can ask for a file's findings with the command `tsnlint.findings`, given its path.
+Other extensions can ask for a file's findings with the command `tsnlint.findings`, given its path,
+and its text where the editor may not have read it yet.

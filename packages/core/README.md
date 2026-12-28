@@ -113,6 +113,9 @@ too, which only an editor shows. The program it judges is held by one of two Typ
   findings once its server has read the edit, by answering for the file, say: no diagnostics are
   advertised to it, as asked for sooner they would be the older text's.
 
+A request may carry the file's `text` beside its `textDocument`, an addition to the protocol for a
+client that knows a file's text before its TypeScript server does: the file is judged as reading it.
+
 A running server reads a changed `tsnlint.config.ts` again, but keeps the modules it imports as it
 first loaded them: restart it after changing a rule's source.
 

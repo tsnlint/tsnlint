@@ -21,8 +21,11 @@ import { applied, suppressionsOf } from "./suppressions.ts"
 
 /** The findings a host reads off the server's snapshots. */
 export interface Session {
-  /** A file's findings on the server's current snapshot; none when no project holds it. */
-  readonly findingsIn: (fileName: string) => Promise<ReadonlyArray<Finding>>
+  /**
+   * A file's findings on the server's current snapshot; none when no project holds it. With `text`,
+   * the file is judged as reading that, whether the server has seen it yet or not.
+   */
+  readonly findingsIn: (fileName: string, text?: string) => Promise<ReadonlyArray<Finding>>
   /** Drops a file's kept trees: the host saw it change. */
   readonly forget: (fileName: string) => void
   /** Ends the session. */
@@ -101,6 +104,23 @@ export const connect = async (pipe: string, { info }: SessionOptions = {}): Prom
     return taking
   }
 
+  /** The judging of `project` by the rule sets of the tsnlint.config.ts in `configFolder`. */
+  const madeFor = async (project: Project, configFolder: string, kept: Trees): Promise<Judging> => {
+    const cwd = packageOf(path.dirname(project.configFileName ?? ""))
+    const raw = await judging(project, await ruleSetsOf(configFolder), {
+      cwd,
+      trees: kept,
+      info: info === true,
+    })
+    // The package's bulk suppressions applied to a file's findings, as the file stands when
+    // they are asked (suppressions.ts): what the command line fails on, and nothing more.
+    return {
+      ...raw,
+      findingsIn: async (fileName) =>
+        applied(suppressionsOf(cwd), cwd, [fileName], await raw.findingsIn(fileName)).reported,
+    }
+  }
+
   /**
    * The judging of `project` in `state` by the rule sets of the tsnlint.config.ts in `configFolder`,
    * made once a snapshot: a project whose files have different configs nearest them has one each.
@@ -118,39 +138,67 @@ export const connect = async (pipe: string, { info }: SessionOptions = {}): Prom
           MutableHashMap.set(keptBy, project.id, made)
           return made
         })
-        const cwd = packageOf(path.dirname(project.configFileName ?? ""))
-        const made = (async (): Promise<Judging> => {
-          const raw = await judging(project, await ruleSetsOf(configFolder), {
-            cwd,
-            trees: kept,
-            info: info === true,
-          })
-          // The package's bulk suppressions applied to a file's findings, as the file stands when
-          // they are asked (suppressions.ts): what the command line fails on, and nothing more.
-          return {
-            ...raw,
-            findingsIn: async (fileName) =>
-              applied(suppressionsOf(cwd), cwd, [fileName], await raw.findingsIn(fileName))
-                .reported,
-          }
-        })()
+        const made = madeFor(project, configFolder, kept)
         MutableHashMap.set(state.judgings, `${project.id}\0${configFolder}`, made)
         return made
       },
     )
 
   /**
-   * `fileName`'s findings on the current snapshot. A judging that fails is asked once more with
+   * `fileName`'s findings as reading `text`, which `snapshot` does not hold: laid over it in a
+   * snapshot derived for this judging, which the server never adopts. A file no tsconfig.json's
+   * project holds yet (`known` false) is noted as created, so their `include`s take it in.
+   */
+  const laidOver = async (
+    snapshot: Snapshot,
+    configFolder: string,
+    fileName: string,
+    text: string,
+    known: boolean,
+  ): Promise<ReadonlyArray<Finding>> => {
+    await using laid = await snapshot.update({
+      fileSystem: { kind: "layer", files: { [fileName]: text } },
+      ...(known
+        ? { fileNotifications: { changed: [fileName] } }
+        : { fileNotifications: { created: [fileName] }, openFiles: [fileName] }),
+      ensurePrograms: true,
+    })
+    const project = await laid.getDefaultProjectForFile(fileName)
+    if (project === undefined) return []
+    // The other files' kept trees serve it, in a copy: this file's own is of the older text, and
+    // the one read here is of a text the server's own snapshots may never hold.
+    const kept = MutableHashMap.fromIterable(
+      Option.getOrElse(MutableHashMap.get(keptBy, project.id), trees),
+    )
+    MutableHashMap.remove(kept, fileName)
+    const judgingNow = await madeFor(project, configFolder, kept)
+    // Awaited here, so the snapshot is released only once it has been read.
+    return await judgingNow.findingsIn(fileName)
+  }
+
+  /**
+   * `fileName`'s findings on the current snapshot, or as reading `text` when that is given and not
+   * what the snapshot holds. A judging that fails is asked once more with
    * no tree kept: a change the host never saw (a file written by another program) leaves a kept
    * tree the server no longer holds.
    */
-  const judged = async (fileName: string, again: boolean): Promise<ReadonlyArray<Finding>> => {
+  const judged = async (
+    fileName: string,
+    text: string | undefined,
+    again: boolean,
+  ): Promise<ReadonlyArray<Finding>> => {
     const state = await currentFor()
     try {
       // A file no tsnlint.config.ts is above is judged by no rule set.
       const configFolder = configFolderOf(fileName)
       if (configFolder === undefined) return []
       const project = await state.snapshot.getDefaultProjectForFile(fileName)
+      if (text !== undefined) {
+        const held = await project?.program.getSourceFile(fileName)
+        const known = project?.configFileName !== undefined && held !== undefined
+        if (!known || held.text !== text)
+          return await laidOver(state.snapshot, configFolder, fileName, text, known)
+      }
       if (project === undefined) return []
       const judgingNow = await judgingOf(state, project, configFolder)
       return await judgingNow.findingsIn(fileName)
@@ -158,14 +206,14 @@ export const connect = async (pipe: string, { info }: SessionOptions = {}): Prom
       if (!again) throw error
       MutableHashMap.clear(keptBy)
       MutableHashMap.clear(state.judgings)
-      return await judged(fileName, false)
+      return await judged(fileName, text, false)
     } finally {
       await release(state)
     }
   }
 
   return {
-    findingsIn: async (fileName) => judged(fileName, true),
+    findingsIn: async (fileName, text) => judged(fileName, text, true),
     forget: (fileName) => {
       MutableHashMap.forEach(keptBy, (kept) => {
         MutableHashMap.remove(kept, fileName)

@@ -182,8 +182,14 @@ async function start(
     })
   }
 
-  /** The findings of `file` on the TypeScript 7 server's current program; none where none judges it. */
-  const findingsOf = async (file: string): Promise<ReadonlyArray<Item> | undefined> => {
+  /**
+   * The findings of `file` on the TypeScript 7 server's current program, as reading `text` when that
+   * is given; none where none judges it.
+   */
+  const findingsOf = async (
+    file: string,
+    text?: string,
+  ): Promise<ReadonlyArray<Item> | undefined> => {
     if (MutableRef.get(sdk) === undefined) return undefined
     const server = serverFor(file)
     if (server === undefined) return undefined
@@ -197,7 +203,7 @@ async function start(
     await MutableRef.get(server.linked)
     const report = await server.client.sendRequest<{ readonly items: ReadonlyArray<Item> }>(
       "textDocument/diagnostic",
-      { textDocument: { uri: vscode.Uri.file(file).toString() } },
+      { textDocument: { uri: vscode.Uri.file(file).toString() }, text },
     )
     return report.items
   }
@@ -263,10 +269,14 @@ async function start(
       judgeShown()
     }),
     // A file judged on asking, for another extension: the same analysis as the editor's, of any
-    // file the TypeScript 7 server holds, a tab showing it or not. Each finding in @tsnlint/core's
-    // own shape (`Finding`).
-    vscode.commands.registerCommand("tsnlint.findings", async (file: unknown) => {
-      const found = typeof file === "string" ? await findingsOf(file) : undefined
+    // file the TypeScript 7 server holds, a tab showing it or not; as reading `text` when the
+    // extension gives one, a text the server may not have read yet. Each finding in
+    // @tsnlint/core's own shape (`Finding`).
+    vscode.commands.registerCommand("tsnlint.findings", async (file: unknown, text: unknown) => {
+      const found =
+        typeof file === "string"
+          ? await findingsOf(file, typeof text === "string" ? text : undefined)
+          : undefined
       return (found ?? []).map(({ range, message, severity, source, code }) => ({
         rule: `${source}/${code}`,
         fileName: file,

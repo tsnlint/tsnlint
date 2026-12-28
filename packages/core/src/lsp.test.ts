@@ -114,8 +114,12 @@ const change = async (
     contentChanges: [{ text }],
   })
 
-const reportOf = async (connection: MessageConnection, uri: string): Promise<unknown> =>
-  connection.sendRequest("textDocument/diagnostic", { textDocument: { uri } })
+const reportOf = async (
+  connection: MessageConnection,
+  uri: string,
+  text?: string,
+): Promise<unknown> =>
+  connection.sendRequest("textDocument/diagnostic", { textDocument: { uri }, text })
 
 /** A report of `test/flag` on each of `lines`, from 0. */
 const flaggedOn = (...lines: ReadonlyArray<number>) => ({
@@ -189,6 +193,31 @@ test("on its client's server, and on the one started after it", TIMEOUT, async (
   const second = await editor(t)
   await connection.sendRequest(SESSION_REQUEST, { pipe: second.pipe })
   assert.deepEqual(await reportOf(connection, A), flaggedOn(1))
+})
+
+test("a text given with the request is judged, before the server has it", TIMEOUT, async (t) => {
+  const { connection } = started(t, process.execPath, [BIN, "--lsp"])
+  await initialized(connection, { session: "client" })
+  const { connection: server, pipe } = await editor(t)
+  await connection.sendRequest(SESSION_REQUEST, { pipe })
+  assert.deepEqual(await reportOf(connection, A), flaggedOn(1))
+
+  // Nothing told the server: the text given is judged, and what the server holds left as it was.
+  const written = "const flagged = () => 1\n\n\nflagged()\nexport {}\n"
+  assert.deepEqual(await reportOf(connection, A, written), flaggedOn(3))
+  assert.deepEqual(await reportOf(connection, A, "export {}\n"), flaggedOn())
+  assert.deepEqual(await reportOf(connection, A), flaggedOn(1))
+
+  // The server caught up: the same answer, off its own snapshot.
+  await change(server, 2, written)
+  await open(connection, written)
+  await reportOf(server, A)
+  assert.deepEqual(await reportOf(connection, A, written), flaggedOn(3))
+
+  // A file it has not heard of, in the folder its tsconfig.json includes.
+  const made = "const flagged = () => 1\nflagged()\nexport {}\n"
+  assert.deepEqual(await reportOf(connection, uriOf("src/new.ts"), made), flaggedOn(1))
+  assert.deepEqual(await reportOf(connection, A), flaggedOn(3))
 })
 
 test("it ends with its client", TIMEOUT, async (t) => {
