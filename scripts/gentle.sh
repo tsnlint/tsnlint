@@ -1,9 +1,9 @@
 # gentle: sourced at the start of a heavy script, `. scripts/gentle.sh && <the script>`: the script
 # waits until GENTLE_MEMORY megabytes are available (1024 unset), then runs at the lowest CPU
-# priority (nice 19) with Vitest's workers capped (VITEST_MAX_WORKERS, 2 unset), and nothing else
-# (user, 2026-12-25: wordsearch-csp's "keep gentle to the absolute minimum", with 1 GB free before
-# starting, in every dev container; the cap kept, as react-runtime-core's suite timed out without
-# it while the dev containers' shared memory was short, and passed with it). The memory is the
+# priority (nice 19) with Vitest's workers capped (VITEST_MAX_WORKERS, 2 unset), and nothing else:
+# the least that keeps several dev containers' checks from starving each other. The workers are
+# capped as a suite with more of them timed out while the dev containers' shared memory was short,
+# and passed with the cap. The memory is the
 # Docker VM's, which every dev container on the machine shares: a container's /proc/meminfo is the
 # VM's. Not available within 15 minutes, the script does not start: its `&&` stops there. A nested
 # script (each task Turborepo runs) waits too; turbo.json passes both variables through to it. In CI

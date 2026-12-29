@@ -1,7 +1,7 @@
 {
   "name": "@tsnlint/common-eslint-config",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.5.0",
   "description": "The ESLint rules every TypeScript project of the workspace lints with, as layers each project's eslint.config.ts composes: strict, javascript, typescript, react, imports, node, browser, tests, nodeTests, css, prettier",
   "type": "module",
   "exports": {

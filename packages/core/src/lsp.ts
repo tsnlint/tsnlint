@@ -1,6 +1,5 @@
-// `tsnlint --lsp`: the findings as a language server gives them, in a process of its own
-// (2026-12-27, user: "i think tsnlint should have it's own process"), so rules that throw or take
-// long hold up no editor's extension host. It answers `textDocument/diagnostic` with one file's
+// `tsnlint --lsp`: the findings as a language server gives them, in a process of its own, so rules
+// that throw or take long hold up no editor's extension host. It answers `textDocument/diagnostic` with one file's
 // findings, judged by the host the command line runs (session.ts), over the snapshots of a
 // TypeScript 7 language server, which is one of two:
 //

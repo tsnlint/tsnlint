@@ -83,9 +83,9 @@ async function resume(log: vscode.LogOutputChannel): Promise<void> {
 }
 
 // ------------------------------------------------------------------ MCP tools The sessions as
-// tools for Claude Code: an MCP server on 127.0.0.1:8892, .mcp.json's claude-sessions, over the
+// tools for Claude Code: an MCP server on 127.0.0.1:8792, .mcp.json's claude-sessions, over the
 // script's `list` and the command's resumeSessions.
-const PORT = 8892
+const PORT = 8792
 
 function needScript(): string {
   const script = scriptPath()

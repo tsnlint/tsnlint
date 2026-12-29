@@ -155,7 +155,7 @@ test("a call hierarchy item carries the key this window keeps it by, and gives i
   assert.equal(keyOf(undefined), undefined)
 })
 
-test("the rules' errors are taken from tsgo-link's findings, in the relay's shape", () => {
+test("the rules' errors are taken from tsnlint's findings, in the relay's shape", () => {
   assert.deepEqual(
     rulesErrors([
       {

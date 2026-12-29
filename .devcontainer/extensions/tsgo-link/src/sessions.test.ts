@@ -11,13 +11,13 @@ const ROOT = "/workspaces/project"
 const silent = Object.freeze({ info: (): void => undefined, warn: (): void => undefined })
 
 test("only this machine's own clients are answered", () => {
-  assert.equal(refusal({ headers: { host: "127.0.0.1:8893" } }, 8893), null)
-  assert.equal(refusal({ headers: { host: "localhost:8893" } }, 8893), null)
-  assert.deepEqual(refusal({ headers: { host: "evil.example:8893" } }, 8893), [
+  assert.equal(refusal({ headers: { host: "127.0.0.1:8793" } }, 8793), null)
+  assert.equal(refusal({ headers: { host: "localhost:8793" } }, 8793), null)
+  assert.deepEqual(refusal({ headers: { host: "evil.example:8793" } }, 8793), [
     403,
     "unexpected Host",
   ])
-  assert.deepEqual(refusal({ headers: { host: "127.0.0.1:8893", origin: "https://x" } }, 8893), [
+  assert.deepEqual(refusal({ headers: { host: "127.0.0.1:8793", origin: "https://x" } }, 8793), [
     403,
     "requests from browsers are refused",
   ])

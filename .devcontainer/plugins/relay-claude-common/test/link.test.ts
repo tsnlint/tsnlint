@@ -71,7 +71,7 @@ const window = async (t: TestContext): Promise<Window> => {
           },
         }
       }
-      // The rules' errors tsgo-link shows: one naming the file, once the relay knows none.
+      // The rules' errors tsnlint shows: one naming the file, once the relay knows none.
       case "link/rules": {
         const known = field(params, "known")
         const found = [
@@ -174,7 +174,7 @@ const linkedSession = async (t: TestContext, port: number): Promise<Session> => 
 }
 
 /** A GraphQL document, which only the window's language servers answer. */
-const GRAPHQL = "file:///work/puzzles.graphql"
+const GRAPHQL = "file:///work/schema.graphql"
 
 /** The relay with --link=`port` and no server, initialized, `GRAPHQL` opened. */
 const windowOnlySession = async (t: TestContext, port: number): Promise<Session> => {
@@ -217,7 +217,7 @@ describe("the relay through a VS Code window (--link)", () => {
     const first = await session.next(
       (message) => pushedFor(URI)(message) && textsOf(message).length === 2,
     )
-    // The window's diagnostics of the file and the rules' errors tsgo-link shows, together.
+    // The window's diagnostics of the file and the rules' errors tsnlint shows, together.
     assert.deepEqual(textsOf(first), ["seen: one", `rule on ${URI}`])
     session.send({
       jsonrpc: "2.0",
@@ -391,7 +391,7 @@ describe("the relay through a VS Code window alone (--link, no server)", () => {
     assert.match(String(field(refused.error, "message")), /the VS Code window is gone/u)
     changeGraphQL(session, 2, "two")
     await session.settle(1000)
-    assert.match(session.stderr(), /diagnostics of .*puzzles\.graphql refused/u)
+    assert.match(session.stderr(), /diagnostics of .*schema\.graphql refused/u)
     assert.doesNotMatch(session.stderr(), /starting TypeScript 7/u)
 
     await linked.reopen()

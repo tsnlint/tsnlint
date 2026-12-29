@@ -1,4 +1,4 @@
-// The VS Code window for Claude Code: a server on 127.0.0.1:8890 whose MCP tools (.mcp.json's
+// The VS Code window for Claude Code: a server on 127.0.0.1:8790 whose MCP tools (.mcp.json's
 // claude-link) rename a symbol, move a file with its imports updated, and list and apply code
 // actions, through the language servers this window already runs (Pylance, TypeScript) with the
 // workspace's own settings; and whose /link answers relay-claude-common through them (link.ts), so
@@ -22,7 +22,7 @@ import { link } from "./link.ts"
 
 import { applyEdits, changedLines, findColumn, lineList, type Edit, type Line } from "./text.ts"
 
-const PORT = 8890
+const PORT = 8790
 const JS_TS = /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/iu
 const INDEX = /^index\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/iu
 const BOM = "\u{FEFF}"

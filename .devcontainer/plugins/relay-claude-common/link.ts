@@ -5,7 +5,7 @@
 // The window answers the requests Claude Code makes (2.1.332: definition, implementation,
 // references, hover, a document's symbols, the workspace's, the call hierarchy), the relay's own
 // asks for a file's diagnostics (each carrying Claude Code's copy of the file, which the window's
-// must read first), and the rules' findings as the window's tsgo-link judged them. Everything
+// must read first), and the rules' findings as the window's tsnlint extension judged them. Everything
 // else Claude Code sends is answered here: `initialize` with what the window answers, the
 // documents' notifications kept (what each reads), `shutdown` and `exit`.
 //
@@ -556,7 +556,8 @@ export const linked = (
 
     return {
       linked: Ref.get(own).pipe(Effect.map(Option.isNone)),
-      // The rules' findings as the window's tsgo-link shows them, none once the window is gone.
+      // The rules' findings as the window's tsnlint extension shows them, none once the window is
+      // gone.
       findings: (uri, known) =>
         Effect.gen(function* () {
           const gone = Option.isSome(yield* Ref.get(own))

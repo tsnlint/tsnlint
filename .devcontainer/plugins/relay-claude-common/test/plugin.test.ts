@@ -80,8 +80,8 @@ describe("the plugins as Claude Code reads them", () => {
     assert.equal(conditions, "--conditions=workspace-source")
     assert.equal(main, MAIN)
     assert.equal(resolved("relay-claude-typescript", main), RELAY)
-    // The VS Code window's TypeScript 7 when its claude-link answers (port 8890, .mcp.json's).
-    assert.equal(link, "--link=8890")
+    // The VS Code window's TypeScript 7 when its claude-link answers (port 8790, .mcp.json's).
+    assert.equal(link, "--link=8790")
     assert.equal(typescript7, `${PROJECT_DIR}/node_modules/.typescript7/tsc`)
     assert.ok(
       fs.existsSync(resolved("relay-claude-typescript", typescript7)),
@@ -115,7 +115,7 @@ describe("the plugins as Claude Code reads them", () => {
       const args = at(manifest, "lspServers", server, "args")
       assert.deepEqual(
         Array.isArray(args) ? args.map(String) : [],
-        ["--conditions=workspace-source", MAIN, "--link=8890"],
+        ["--conditions=workspace-source", MAIN, "--link=8790"],
         name,
       )
       assert.equal(resolved(name, MAIN), RELAY)
