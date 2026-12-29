@@ -49,8 +49,8 @@
   // not have yet, which CI cannot publish until a maintainer runs `pnpm run npm:setup`.
   "postAttachCommand": "bash /opt/devcontainer/bin/gh-login.sh; node scripts/npm-setup.mts --status || true",
   "portsAttributes": {
-    "8890-8893": {
-      "label": "Local extensions' servers (MCP; tsgo-link's ESLint sessions on 8893)",
+    "8790-8793": {
+      "label": "Local extensions' servers (MCP; tsgo-link's ESLint sessions on 8793)",
       "onAutoForward": "ignore"
     }
   },
@@ -61,6 +61,7 @@
         "/opt/devcontainer/extensions/late-start.vsix",
         "/opt/devcontainer/extensions/claude-link.vsix",
         "/opt/devcontainer/extensions/tsgo-link.vsix",
+        "/opt/devcontainer/extensions/tsnlint.vsix",
         "dbaeumer.vscode-eslint",
         "oxc.oxc-vscode",
         "esbenp.prettier-vscode",
@@ -73,9 +74,12 @@
       ],
       "settings": {
         // TypeScript 7, the build `tsc` runs (common-tsconfig's bin/editor.mts links it). Here, at
-        // machine level: the extension takes a workspace's own only once picked by hand.
+        // machine level: the extension takes a workspace's own only once picked by hand. Named by
+        // the TypeScript 7 extension's own key, which VS Code's built-in TypeScript does not read:
+        // under the shared js/ts.tsdk.path the built-in one looked for a tsserver.js there and said
+        // it fell back to its bundled TypeScript.
         "js/ts.experimental.useTsgo": true,
-        "js/ts.tsdk.path": "node_modules/.typescript7"
+        "typescript.native-preview.tsdk": "node_modules/.typescript7"
       }
     }
   }

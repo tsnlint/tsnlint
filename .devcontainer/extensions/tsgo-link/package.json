@@ -2,9 +2,9 @@
   "name": "tsgo-link",
   "publisher": "local",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.5.0",
   "displayName": "TSGo Link",
-  "description": "The editor's TypeScript 7 server (Effect's build) made available to the rules on TypeScript 7 (the rule sets each package's tsnlint.config.ts names, judged by @tsnlint/core) and to ESLint (sessions for typescript-eslint's typed rules)",
+  "description": "The editor's TypeScript 7 server (Effect's build) made available to ESLint: API sessions on it for typescript-eslint's typed rules",
   "license": "MIT",
   "engines": {
     "vscode": "^1.74.0",
@@ -48,7 +48,6 @@
     "effect": "^4.1.5",
     "rolldown": "^1.2.19",
     "@tsnlint/common-eslint-config": "workspace:*",
-    "@tsnlint/core": "workspace:*",
     "@tsnlint/common-tsconfig": "workspace:*"
   }
 }

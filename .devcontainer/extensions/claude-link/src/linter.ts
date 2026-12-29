@@ -16,7 +16,7 @@ const LINT_MS = 30_000
 const IDLE_MS = 60_000
 
 /** tsgo-link's port, where the worker's lint config takes TypeScript 7 sessions (tsgoLink.ts). */
-const TSGO_LINK_PORT = "8893"
+const TSGO_LINK_PORT = "8793"
 
 /** claude-link's ESLint: a file's messages, none when no config lints it or linting failed. */
 export interface Linter {

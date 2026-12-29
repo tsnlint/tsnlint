@@ -64,6 +64,9 @@ const lockfileOf = (folder: string): string | undefined => {
   return parent === folder ? undefined : lockfileOf(parent)
 }
 
+/** What this package's files end in here: its sources, or the JavaScript it is published as. */
+const EXTENSION = path.extname(import.meta.filename)
+
 /**
  * What a package's converted config is made of: its layers (eslint.config.ts) and package.json,
  * this package's sources and package.json, and the lockfile, the plugins' versions.
@@ -72,10 +75,10 @@ const inputsOf = (folder: string): ReadonlyArray<string> => [
   path.join(folder, "eslint.config.ts"),
   path.join(folder, "package.json"),
   ...fs
-    .readdirSync(path.join(SHARED, "src"))
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .readdirSync(import.meta.dirname)
+    .filter((name) => name.endsWith(EXTENSION) && !name.endsWith(`.test${EXTENSION}`))
     .toSorted((a, b) => a.localeCompare(b, "en"))
-    .map((name) => path.join(SHARED, "src", name)),
+    .map((name) => path.join(import.meta.dirname, name)),
   path.join(SHARED, "package.json"),
   ...[lockfileOf(SHARED)].filter((file) => file !== undefined),
 ]

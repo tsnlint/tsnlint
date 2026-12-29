@@ -1,6 +1,6 @@
 // The editor's TypeScript 7 server for ESLint: in VS Code's ESLint server, typescript-eslint's
 // native backend works on an API session of the TypeScript 7 server VS Code already runs, which
-// tsgo-link hands out (POST 127.0.0.1:8893/session), rather than on a server of its own.
+// tsgo-link hands out (POST 127.0.0.1:8793/session), rather than on a server of its own.
 // Everywhere else (each package's lint, CI, a terminal) and whenever tsgo-link
 // hands out no session, the backend starts its own, as it does without this.
 //
@@ -14,7 +14,10 @@ import { MessageChannel, receiveMessageOnPort, Worker } from "node:worker_thread
 import type { SyncTransport } from "@typescript/native/sync/transport"
 
 /** tsgo-link's port, beside the local extensions' MCP servers (devcontainer.json). */
-export const TSGO_LINK_PORT = 8893
+export const TSGO_LINK_PORT = 8793
+
+/** The worker beside this file: its source, or the JavaScript it is published as. */
+const WORKER = `tsgoLinkWorker${path.extname(import.meta.filename)}`
 
 /** How long tsgo-link and the session it hands out may take to be reached. */
 const OPEN_MS = 5000
@@ -69,7 +72,7 @@ export const bridge = (port: number, folder: string): SyncTransport | undefined 
   const shared = new SharedArrayBuffer(4)
   const flag = new Int32Array(shared)
   const channel = new MessageChannel()
-  const worker = new Worker(new URL("tsgoLinkWorker.ts", import.meta.url), {
+  const worker = new Worker(new URL(WORKER, import.meta.url), {
     workerData: { shared, port: channel.port2 },
     transferList: [channel.port2],
   })

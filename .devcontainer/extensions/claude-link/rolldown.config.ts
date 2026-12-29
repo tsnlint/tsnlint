@@ -20,7 +20,7 @@ export default defineConfig([
       format: "cjs",
       comments: { legal: true, annotation: false, jsdoc: false },
       // TypeScript 7's JavaScript API imports a module dynamically; inlined, so the bundle stays
-      // one file, the `main` VS Code requires (tsgo-link's too).
+      // one file, the `main` VS Code requires.
       codeSplitting: false,
     },
   },

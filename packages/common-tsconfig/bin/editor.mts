@@ -2,9 +2,10 @@
 // The editor's TypeScript 7, the build the workspace type-checks and emits with
 // (lib/typescript7.mts' executable()): `node_modules/.typescript7/tsc` at the workspace's root, a
 // small script running that executable, which VS Code's TypeScript 7 (the TypeScript Native
-// Preview extension) runs as its language server, `js/ts.tsdk.path` in .vscode/settings.json
-// naming the folder. The root's postinstall writes it again after every install, so an upgrade of
-// @effect/tsgo reaches the editor. Where @effect/tsgo is not installed, it writes nothing.
+// Preview extension) runs as its language server, `typescript.native-preview.tsdk` in the dev
+// container's settings naming the folder. The root's postinstall writes it again after every
+// install, so an upgrade of @effect/tsgo reaches the editor. Where @effect/tsgo is not installed,
+// it writes nothing.
 //
 // A language server (`--lsp`) collects once its heap is 1.5x what it holds in use (GOGC=50), as
 // ESLint's Node does (the lint config's --heap-growing-percent=50); anything else runs Go's

@@ -2,7 +2,7 @@
   "name": "claude-link",
   "publisher": "local",
   "private": true,
-  "version": "0.3.18",
+  "version": "0.3.19",
   "displayName": "Claude Link",
   "description": "The VS Code window for Claude Code: its renames, file moves with import updates and code actions as MCP tools, and its language servers' answers for relay-claude-common",
   "license": "MIT",

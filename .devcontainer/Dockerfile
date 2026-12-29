@@ -11,8 +11,18 @@ COPY .devcontainer/versions.env /opt/devcontainer/versions.env
 COPY .devcontainer/bin/install-agents.sh /opt/devcontainer/bin/install-agents.sh
 RUN PNPM_HOME=/opt/agents sh /opt/devcontainer/bin/install-agents.sh
 
+# The tsnlint VS Code extension, from its GitHub release at the version and SHA-256 versions.env
+# pins.
+FROM build AS tsnlint
+COPY .devcontainer/versions.env /tmp/versions.env
+RUN set -eu; . /tmp/versions.env; mkdir -p /opt/devcontainer/extensions; \
+    curl -fsSL --retry 3 -o /opt/devcontainer/extensions/tsnlint.vsix \
+      "https://github.com/tsnlint/tsnlint/releases/download/vscode-v$TSNLINT_EXTENSION_VERSION/tsnlint-$TSNLINT_EXTENSION_VERSION.vsix"; \
+    echo "$TSNLINT_EXTENSION_SHA256  /opt/devcontainer/extensions/tsnlint.vsix" | sha256sum -c -
+
 # The VS Code extensions and the plugins' relay, from their sources (the root's .dockerignore lists
-# what is sent: only what they are built from, @tsnlint/core's sources among it, as they bundle it).
+# what is sent: only what they are built from, @tsnlint/core's sources among it, which the relay
+# bundles).
 FROM build AS local
 WORKDIR /src
 COPY . .
@@ -35,4 +45,5 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 RUN printf '%s\n' 'export PATH="/opt/agents/bin:/home/vscode/.local/share/pnpm/bin:$PATH:/home/vscode/.local/share/workspace-bin"' > /etc/profile.d/99-devcontainer.sh
 COPY --from=agents --chown=vscode:vscode /opt/agents /opt/agents
 COPY --from=local /opt/devcontainer /opt/devcontainer
+COPY --from=tsnlint /opt/devcontainer/extensions/tsnlint.vsix /opt/devcontainer/extensions/tsnlint.vsix
 COPY .devcontainer/bin/ /opt/devcontainer/bin/

@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "claude-link": { "type": "http", "url": "http://127.0.0.1:8890/mcp", "timeout": 600000 },
-    "claude-sessions": { "type": "http", "url": "http://127.0.0.1:8892/mcp" }
+    "claude-link": { "type": "http", "url": "http://127.0.0.1:8790/mcp", "timeout": 600000 },
+    "claude-sessions": { "type": "http", "url": "http://127.0.0.1:8792/mcp" }
   }
 }

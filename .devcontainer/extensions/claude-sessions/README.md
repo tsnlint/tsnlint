@@ -22,7 +22,7 @@ the command twice, or in a second window, does not open a session twice.
 Claude Code can do the same over MCP: the extension serves `list_sessions` (the script's
 `list`) and `resume_sessions` (the command's claim and terminals, for every session left
 open or the ids named; `claude-sessions.sh claim ID ...` claims those alone) on
-`http://127.0.0.1:8892/mcp`, registered in the project's `.mcp.json` as `claude-sessions`,
+`http://127.0.0.1:8792/mcp`, registered in the project's `.mcp.json` as `claude-sessions`,
 with the protocol code every local extension shares (common-mcp's `src/mcp.ts`,
 bundled into the extension).
 
@@ -32,7 +32,7 @@ It also lets a Claude in another dev container hand work to a session here, one 
 pastes a message into its prompt and sends it, and `session_status` says whether it is busy,
 idle or waiting on a prompt, with the last thing it said, read from Claude Code's registry of
 running sessions (`~/.claude/sessions/`) and the session's transcript. The other Claude calls
-them over `docker exec <this container> curl http://127.0.0.1:8892/mcp`. The session is an
+them over `docker exec <this container> curl http://127.0.0.1:8792/mcp`. The session is an
 ordinary one: it edits in place and asks its permission prompts in the terminal, where you answer
 them. `open_session` refuses where the session would spend API credits rather than the plan it is
 signed in with: an `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in VS Code's environment, or an

@@ -8,7 +8,7 @@
       "args": [
         "--conditions=workspace-source",
         "${CLAUDE_PLUGIN_ROOT}/../relay-claude-common/dist/relay.mjs",
-        "--link=8890"
+        "--link=8790"
       ],
       "workspaceFolder": "${CLAUDE_PROJECT_DIR}",
       "extensionToLanguage": {

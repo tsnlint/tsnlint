@@ -1,12 +1,11 @@
-// Sessions another window's Claude delegates work to (2026-12-24, user: "why can't you just
-// delegate to a claude session in a normal terminal and communicate back over something you
-// run over docker exec. then docker exec is only the communication and managing the session
-// over the mcp calls"): an ordinary interactive Claude Code session in a terminal of this
-// window, which edits in place and asks its permission prompts there, where the user answers
-// them. A Claude in another dev container opens it, writes to it and reads how it is doing
-// through this extension's MCP server, over `docker exec <container> curl`. What it reads comes
-// from Claude Code's own records: its registry of running sessions (~/.claude/sessions/<pid>.json)
-// and the session's transcript (~/.claude/projects/<folder>/<session>.jsonl).
+// Sessions another window's Claude delegates work to, so that `docker exec` carries only the
+// messages and the session is managed over MCP calls: an ordinary interactive Claude Code session
+// in a terminal of this window, which edits in place and asks its permission prompts there, where
+// the user answers them. A Claude in another dev container opens it, writes to it and reads how it
+// is doing through this extension's MCP server, over `docker exec <container> curl`. What it
+// reads comes from Claude Code's own records: its registry of running sessions
+// (~/.claude/sessions/<pid>.json) and the session's transcript
+// (~/.claude/projects/<folder>/<session>.jsonl).
 import fs from "node:fs"
 import path from "node:path"
 
@@ -109,9 +108,9 @@ export function lastReply(transcript: string): string | undefined {
 }
 
 /**
- * Why a session started here would spend API credits rather than the user's plan, if it would
- * (user, 2026-12-24: "we are not going to use api credits for this"): a key or token in the
- * environment the session gets, or a key helper in one of its settings.
+ * Why a session started here would spend API credits rather than the user's plan, if it would,
+ * so that it is refused rather than billed: a key or token in the environment the session gets,
+ * or a key helper in one of its settings.
  */
 export function creditRisk(
   env: Readonly<Record<string, string | undefined>>,

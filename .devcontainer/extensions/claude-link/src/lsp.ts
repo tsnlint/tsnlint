@@ -196,11 +196,12 @@ export const keyOf = (item: unknown): string | undefined => {
   return typeof key === "string" ? key : undefined
 }
 
-/** One of the rules' findings, as tsgo-link's `tsgo-link.findings` command answers it. */
+/** One of the rules' findings, as the tsnlint extension's `tsnlint.findings` command answers it. */
 export interface FindingLike {
   readonly rule: string
   readonly message: string
-  readonly severity: string
+  /** `information`; an error unset. */
+  readonly severity?: string | undefined
   readonly start: Position
   readonly end: Position
 }

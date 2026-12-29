@@ -1,5 +1,5 @@
 // API sessions on the editor's TypeScript 7 server for VS Code's ESLint server: POST
-// 127.0.0.1:8893/session `{ folder }` answers `{ pipe }`, a fresh session (TypeScript 7's
+// 127.0.0.1:8793/session `{ folder }` answers `{ pipe }`, a fresh session (TypeScript 7's
 // `initializeAPIConnection`) on the server the TypeScript 7 extension runs, for a folder of this
 // window's workspace. A session's socket serves one client and goes once it disconnects, so each
 // ESLint backend asks for its own (@tsnlint/common-eslint-config's tsgoLink.ts, its bridge).
@@ -10,7 +10,7 @@ import path from "node:path"
 import { text } from "node:stream/consumers"
 
 /** The port, beside the local extensions' MCP servers (devcontainer.json's never-forwarded ports). */
-export const SESSIONS_PORT = 8893
+export const SESSIONS_PORT = 8793
 
 /** What the server needs: its TypeScript 7 server, once started, and the workspace's folders. */
 export interface Sessions {

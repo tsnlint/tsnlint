@@ -466,14 +466,14 @@ test("react: a component file's one component, its export named as the file, its
       "}",
       "",
     ].join("\n"),
-    "src/Maker.tsx": [
+    "src/Toolbar.tsx": [
       "function Settings() {",
       "  return <aside />",
       "}",
-      "function MakerView() {",
+      "function ToolbarView() {",
       "  return <Settings />",
       "}",
-      "export const Maker = MakerView",
+      "export const Toolbar = ToolbarView",
       "",
     ].join("\n"),
     "src/Controls.tsx": "export const Panel = () => <aside />\n",
@@ -504,9 +504,9 @@ test("react: a component file's one component, its export named as the file, its
   spares(found, "src/Board.tsx", "filename-export/match-named-export")
   spares(found, "src/Board.tsx", "workspace/component-view-name")
   // A second component in the file, named otherwise than the view.
-  reports(found, "src/Maker.tsx", "react/no-multi-comp")
-  reports(found, "src/Maker.tsx", "workspace/component-view-name")
-  spares(found, "src/Maker.tsx", "filename-export/match-named-export")
+  reports(found, "src/Toolbar.tsx", "react/no-multi-comp")
+  reports(found, "src/Toolbar.tsx", "workspace/component-view-name")
+  spares(found, "src/Toolbar.tsx", "filename-export/match-named-export")
   // An export named otherwise than its file (filename-export, through @eslint/compat on ESLint 10).
   reports(found, "src/Controls.tsx", "filename-export/match-named-export")
   // A function made in the render handed to a prop.

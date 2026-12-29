@@ -214,8 +214,8 @@ export interface Server {
   /**
    * The rules' findings in the file at `uri` as the server's side already judged them, once they
    * differ from `known`, the diagnostics last pushed (none when it cannot say): a VS Code window
-   * whose tsgo-link judges them, so the relay opens no session of its own to judge them again.
-   * Without it the relay judges them over an API session on the server.
+   * whose tsnlint extension judges them, so the relay opens no session of its own to judge them
+   * again. Without it the relay judges them over an API session on the server.
    */
   readonly findings?: (
     uri: string,

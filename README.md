@@ -34,10 +34,11 @@ on your machine from `.devcontainer/` alone, with no login; the first build take
 brings Node, pnpm, GitHub's CLI, Claude Code, and this repository's own tooling, built from source:
 
 - **`.devcontainer/extensions/`**: VS Code extensions. `claude-link` shares the window's language
-  servers with Claude Code, `tsgo-link` makes the editor's TypeScript 7 server available to the
-  rules on TypeScript 7 (shown in the editor, judged by `@tsnlint/core`) and to ESLint,
+  servers with Claude Code, `tsgo-link` makes the editor's TypeScript 7 server available to ESLint,
   `claude-sessions` resumes sessions left open, and `late-start` starts extensions that VS Code gave
-  up on while its window was hidden.
+  up on while its window was hidden. Beside them, the tsnlint extension (`packages/vscode`) shows
+  the rules on TypeScript 7, installed from its GitHub release at the version and SHA-256
+  `.devcontainer/versions.env` pins.
 - **`.devcontainer/plugins/`**: Claude Code plugins. `dev-container` holds the extensions' MCP
   servers and the hooks; the `relay-claude-*` plugins report the editor's errors to Claude Code.
 

@@ -23,8 +23,8 @@
 //   extension pulls too, and its server answers no one else; any file a package's ESLint config
 //   lints. A TypeScript file has them too, and Oxlint's, from the same worker
 //   (typescriptDiagnostics).
-// - Our rules' errors (link/rules), as tsgo-link judges the file on asking (its
-//   `tsgo-link.findings` command): one analysis of the rules for the editor and Claude Code both,
+// - Our rules' errors (link/rules), as the tsnlint extension judges the file on asking (its
+//   `tsnlint.findings` command): one analysis of the rules for the editor and Claude Code both,
 //   the relay judging none of its own.
 //
 // Each request on a relay's socket is `{ id, method, params, text? }`, answered `{ id, result }` or
@@ -68,8 +68,8 @@ const CATCH_UP_MS = 5000
 /** How many call hierarchy items are kept for their calls to be asked. */
 const KEPT_ITEMS = 1000
 
-/** tsgo-link's command judging a file by our rules (its findings), in this window. */
-const RULES_COMMAND = "tsgo-link.findings"
+/** The tsnlint extension's command judging a file by our rules (its findings), in this window. */
+const RULES_COMMAND = "tsnlint.findings"
 
 /** What the relay asked: a method of the protocol, its parameters, Claude Code's copy of the file. */
 interface Asked {
@@ -160,7 +160,7 @@ const textOf = (data: RawData): string =>
 /** The digest of a file's text, which deletions.ts compares the file on disk by. */
 const digestOf = (text: string): string => createHash("sha1").update(text).digest("hex")
 
-/** Whether a value is one of tsgo-link's findings. */
+/** Whether a value is one of tsnlint's findings. */
 const isFinding = (value: unknown): value is FindingLike =>
   typeof value === "object" &&
   value !== null &&
@@ -328,7 +328,7 @@ export function link(log: vscode.LogOutputChannel, worker: string): Link {
     return { kind: "full", items: [...checked.items, ...(linted ?? []).map(lintDiagnostic)] }
   }
 
-  /** Our rules' errors in the file `params` names, as tsgo-link judges it on asking. */
+  /** Our rules' errors in the file `params` names, as the tsnlint extension judges it on asking. */
   const rulesOf = async (params: unknown): Promise<unknown> => {
     const uri = field(params, "uri")
     if (typeof uri !== "string") throw new TypeError("the request names no file")
