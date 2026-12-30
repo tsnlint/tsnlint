@@ -15,13 +15,13 @@
     "node": ">=24.22"
   },
   "scripts": {
-    "lint": ". ../../../scripts/gentle.sh && oxlint && eslint . --max-warnings 0",
+    "lint": "oxlint && eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "typecheck": ". ../../../scripts/gentle.sh && tsc -b",
+    "typecheck": "tsc -b",
     "format": "prettier --write . --ignore-path ../../../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../../../.prettierignore",
-    "test": ". ../../../scripts/gentle.sh && node --test src/*.test.ts",
-    "check": ". ../../../scripts/gentle.sh && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test"
+    "test": "node --test src/*.test.ts",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

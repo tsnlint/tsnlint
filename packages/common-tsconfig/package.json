@@ -20,8 +20,8 @@
     "lib"
   ],
   "scripts": {
-    "check": ". ../../scripts/gentle.sh && pnpm run typecheck && pnpm run format:check",
-    "typecheck": ". ../../scripts/gentle.sh && tsc -b",
+    "check": "pnpm run typecheck && pnpm run format:check",
+    "typecheck": "tsc -b",
     "format:check": "prettier --check . --ignore-path ../../.prettierignore"
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   "globalDependencies": [".prettierrc.json"],
-  "globalPassThroughEnv": ["CI", "GENTLE_MEMORY", "VITEST_MAX_WORKERS", "NODE_OPTIONS"],
+  "globalPassThroughEnv": ["CI", "VITEST_MAX_WORKERS", "NODE_OPTIONS"],
   "tasks": {
     "check": {
       "dependsOn": ["^check"],
