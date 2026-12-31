@@ -7,17 +7,16 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
-import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { after, before, describe, it, type TestContext } from "node:test"
+import { programs } from "@tsnlint/common-tsrs"
 import type { Message } from "#/relay"
 import { codesOf, pushedFor, start, textsOf, type Session } from "./lsp.ts"
 
-const ROOT = path.join(import.meta.dirname, "../../../..")
 /** The relay as the plugin starts it. */
 const MAIN = path.join(import.meta.dirname, "../main.ts")
-const TYPESCRIPT_7 = path.join(ROOT, "node_modules/.typescript7/tsc")
+const { tsc: TYPESCRIPT_7, tsrs: TSRS } = programs(import.meta.dirname)
 
 /**
  * A project of its own, in the package's node_modules/.tmp: the workspace's Effect settings
@@ -159,20 +158,11 @@ const pushedWith =
 const WRONG = 'import { Effect } from "effect"\n\nexport const wrong: number = "no"\n'
 
 describe("TypeScript 7 behind the relay", { timeout: 120_000 }, () => {
-  it("is the build every type check runs (@effect/tsgo's bare `tsc`)", () => {
-    const effectTsgo = path.join(
-      path.dirname(
-        createRequire(path.join(ROOT, "package.json")).resolve("@effect/tsgo/package.json"),
-      ),
-      "dist",
-      "effect-tsgo.cjs",
-    )
-    const checked = execFileSync(process.execPath, [effectTsgo, "tsc", "--version"], {
-      cwd: ROOT,
-      timeout: 30_000,
-    }).toString()
+  it("is Effect's build of tsrs", () => {
     const printed = execFileSync(TYPESCRIPT_7, ["--version"], { timeout: 30_000 }).toString()
-    assert.equal(printed, checked)
+    const tsrs = fs.realpathSync(TSRS)
+    assert.match(tsrs, /@effect\/tsgo-[^/]+\/artifacts\/tsrs\//u)
+    assert.equal(printed, execFileSync(tsrs, ["--version"], { timeout: 30_000 }).toString())
   })
 
   it("pushes a type error once the file opens, and its clearing once fixed", async (t) => {

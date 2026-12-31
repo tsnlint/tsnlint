@@ -1,4 +1,4 @@
-// The rules Oxlint runs in ESLint's place: Oxlint, with tsgolint for the type-aware ones on TypeScript 7, runs every rule of a
+// The rules Oxlint runs in ESLint's place: Oxlint, with tsrs for the type-aware ones on TypeScript 7, runs every rule of a
 // package's ESLint layers it implements with the same findings, and ESLint turns those off. One
 // source for both: a package's eslint.config.ts composes its layers as before and exports them;
 // its oxlint.config.ts is `cachedOxlint(import.meta.dirname)`, @oxlint/migrate's conversion of them, less
@@ -18,7 +18,7 @@ import { withRunOptions } from "./oxlintRun.ts"
 type Layer = Array<Linter.Config>
 
 /**
- * The rules Oxlint implements that stay in ESLint, by why. Measured (Oxlint 1.99.0, tsgolint
+ * The rules Oxlint implements that stay in ESLint, by why. Measured (Oxlint 1.99.0, tsrs
  * 7.1.2000) with Oxlint on the converted config against ESLint with exactly those rules on, inline
  * comments honoured, findings compared by file, line and rule; and, for every file, the rules each
  * reaches. The rest found the same everywhere.
@@ -160,7 +160,7 @@ const silent: Reporter = Object.freeze({
 })
 
 /**
- * A package's ESLint layers converted for Oxlint (type-aware rules included, on tsgolint), less
+ * A package's ESLint layers converted for Oxlint (type-aware rules included, on tsrs), less
  * KEPT_IN_ESLINT, without a run's options: what oxlintRun.ts keeps in node_modules/.cache/oxlint.json.
  */
 export async function converted(layers: Layer): Promise<OxlintConfig> {

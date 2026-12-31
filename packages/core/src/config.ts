@@ -2,7 +2,7 @@
 // in its default export, a list of rule sets (ruleSet.ts), as ESLint takes a file's nearest
 // eslint.config.ts; none without one. Any folder can have one, a package's at its root most often.
 // The host loads it wherever it runs: the command line (src/cli.ts), the editor's extension
-// host (tsgo-link) and Claude Code's relay.
+// host and Claude Code's relay.
 //
 // The file is TypeScript, which may import the workspace's own packages by name, resolving to
 // their sources only under an export condition of the workspace's (a package's `exports` naming,

@@ -1,35 +1,28 @@
-// The editor's TypeScript 7 server for ESLint: in VS Code's ESLint server, typescript-eslint's
-// native backend works on an API session of the TypeScript 7 server VS Code already runs, which
-// tsgo-link hands out (POST 127.0.0.1:8793/session), rather than on a server of its own.
-// Everywhere else (each package's lint, CI, a terminal) and whenever tsgo-link
-// hands out no session, the backend starts its own, as it does without this.
+// The workspace's one tsrs for ESLint: typescript-eslint's native backend always works on an
+// API session of it, in VS Code's ESLint server, in a terminal and in CI alike, and starts no server of
+// its own. The session comes from what stands where TypeScript 7's executable is
+// (connect/tsc.mts, `--session`); where that is not in place, linting types fails.
 //
 // TypeScript 7.1.2's synchronous client, the one ESLint's rules can wait on, refuses sockets
 // ("Socket connections are not yet supported in the sync client"), so the session is reached
 // through a bridge (`bridge`), the transport the synchronous client takes (its `transport`
 // option): a worker holding TypeScript 7's async client on the session's socket
-// (tsgoLinkWorker.ts), the main thread waiting on a shared flag for each answer.
+// (worker.mts), the main thread waiting on a shared flag for each answer.
 import path from "node:path"
 import { MessageChannel, receiveMessageOnPort, Worker } from "node:worker_threads"
 import type { SyncTransport } from "@typescript/native/sync/transport"
 
-/** tsgo-link's port, beside the local extensions' MCP servers (devcontainer.json). */
-export const TSGO_LINK_PORT = 8793
-
 /** The worker beside this file: its source, or the JavaScript it is published as. */
-const WORKER = `tsgoLinkWorker${path.extname(import.meta.filename)}`
+const WORKER = `worker${path.extname(import.meta.filename)}`
 
-/** How long tsgo-link and the session it hands out may take to be reached. */
-const OPEN_MS = 5000
+/** How long the session may take: the tsrs may be starting, or VS Code's not yet on it. */
+const OPEN_MS = 65_000
+
+/** How long closing the session may take. */
+const CLOSE_MS = 5000
 
 /** How long one request may take before the session counts as gone. */
 const REQUEST_MS = 120_000
-
-/** What a backend starts its own server with: its folder, and whether it may run external code. */
-export interface OwnServer {
-  readonly cwd: string
-  readonly runExternalCode: boolean
-}
 
 /** What the worker answers: a request's result, or what failed (`gone` when the session is). */
 type Answer =
@@ -46,14 +39,11 @@ const inVSCodeEslintServer = (): boolean =>
   path.basename(process.argv[1] ?? "") === "eslintServer.js"
 
 /**
- * The port tsgo-link is asked on: the TSGO_LINK_PORT environment variable's (the tests'), else
- * tsgo-link's own in VS Code's ESLint server, else none: no session asked for.
+ * Whether this runs inside a VS Code window: its ESLint server, or claude-link's lint worker, which
+ * says so (TSRS_IN_WINDOW). Its session lasts as long as the window, so it is ended where
+ * another tsrs takes over, and asked for again.
  */
-export const linkPort = (): number | undefined => {
-  const given = process.env.TSGO_LINK_PORT
-  if (given !== undefined && given !== "") return Number(given)
-  return inVSCodeEslintServer() ? TSGO_LINK_PORT : undefined
-}
+const inWindow = (): boolean => inVSCodeEslintServer() || process.env.TSRS_IN_WINDOW !== undefined
 
 /** Whether a message is one of the worker's answers. */
 const isAnswer = (message: unknown): message is Answer =>
@@ -64,11 +54,8 @@ const failed = (
   answer: Answer,
 ): answer is { readonly error: string; readonly gone?: boolean | undefined } => "error" in answer
 
-/**
- * A synchronous transport over the API session tsgo-link on `port` hands out for `folder`, none
- * when it hands none out within OPEN_MS.
- */
-export const bridge = (port: number, folder: string): SyncTransport | undefined => {
+/** A synchronous transport over an API session of the workspace's tsrs. */
+export const bridge = (): SyncTransport => {
   const shared = new SharedArrayBuffer(4)
   const flag = new Int32Array(shared)
   const channel = new MessageChannel()
@@ -83,7 +70,7 @@ export const bridge = (port: number, folder: string): SyncTransport | undefined 
     channel.port1.postMessage(message)
     if (Atomics.wait(flag, 0, 0, ms) === "timed-out") {
       return {
-        error: `the editor's TypeScript 7 did not answer within ${String(ms / 1000)} s`,
+        error: `the workspace's tsrs did not answer within ${String(ms / 1000)} s`,
         gone: true,
       }
     }
@@ -91,10 +78,10 @@ export const bridge = (port: number, folder: string): SyncTransport | undefined 
     const posted: unknown = received?.message
     return isAnswer(posted) ? posted : { error: "the bridge's worker answered nothing", gone: true }
   }
-  const opened = call({ kind: "open", port, folder }, OPEN_MS)
+  const opened = call({ kind: "open", inWindow: inWindow() }, OPEN_MS)
   if (failed(opened)) {
     void worker.terminate()
-    return undefined
+    throw new Error(`ESLint reached no session of the workspace's tsrs: ${opened.error}`)
   }
   /** A request's result, or what failed thrown: gone, or refused by the server. */
   const request = (kind: "text" | "binary", method: string, payload: unknown): unknown => {
@@ -114,7 +101,7 @@ export const bridge = (port: number, folder: string): SyncTransport | undefined 
       throw new TypeError(`${method}: the bridge's worker answered no bytes`)
     },
     close: () => {
-      call({ kind: "close" }, OPEN_MS)
+      call({ kind: "close" }, CLOSE_MS)
       void worker.terminate()
     },
   }
@@ -122,11 +109,6 @@ export const bridge = (port: number, folder: string): SyncTransport | undefined 
 
 /**
  * The API options typescript-eslint's native backend starts with (`EXPERIMENTAL_backend.api`, the
- * patch's hook): a session on the editor's TypeScript 7 server, through tsgo-link, where one is
- * handed out; else `own`, its own server.
+ * patch's hook): a session on the workspace's tsrs.
  */
-export const apiOptions = (own: OwnServer): OwnServer | { readonly transport: SyncTransport } => {
-  const port = linkPort()
-  const transport = port === undefined ? undefined : bridge(port, own.cwd)
-  return transport === undefined ? own : { transport }
-}
+export const apiOptions = (): { readonly transport: SyncTransport } => ({ transport: bridge() })

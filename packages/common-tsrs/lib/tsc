@@ -1,0 +1,12 @@
+#!/bin/sh
+# What TypeScript 7's package finds in place of its compiler: the workspace's pnpm-workspace.yaml
+# overrides its platform packages with this one. It starts the workspace's own `tsc`, which
+# link-typescript7 wrote and which connects to the one tsrs.
+folder=${0%/*}
+while [ -n "$folder" ]; do
+  tsc=$folder/node_modules/.typescript7/tsc
+  if [ -x "$tsc" ]; then exec "$tsc" "$@"; fi
+  folder=${folder%/*}
+done
+echo "tsc: no node_modules/.typescript7/tsc above $0: run pnpm install" >&2
+exit 1

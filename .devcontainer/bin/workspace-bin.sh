@@ -49,8 +49,7 @@ sync() {
 }
 
 # The nearest node_modules/.bin/NAME above the current folder, else the workspace root's. Every
-# `tsc` there is Effect's TypeScript 7 (the root postinstall's `effect-tsgo patch
-# --typescript`), so a terminal's is too.
+# `tsc` there connects to the workspace's one tsrs (packages/common-tsrs), so a terminal's does too.
 run() {
   local name=$1 dir=$PWD candidate
   shift

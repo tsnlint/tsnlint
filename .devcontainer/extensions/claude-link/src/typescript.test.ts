@@ -11,13 +11,13 @@ import os from "node:os"
 import path from "node:path"
 import { test, type TestContext } from "node:test"
 import { pathToFileURL } from "node:url"
+import { programs } from "@tsnlint/common-tsrs"
 import { API } from "@typescript/native/async"
 import { Effect, Option, Predicate, Stream, SubscriptionRef } from "effect"
 
 import { diagnosticsOf, importsOf } from "./typescript.ts"
 
-const ROOT = path.join(import.meta.dirname, "../../../..")
-const TYPESCRIPT_7 = path.join(ROOT, "node_modules/.typescript7/tsc")
+const TYPESCRIPT_7 = programs(import.meta.dirname).tsc
 
 /** The importer's text: a value import, a type import and a dynamic import, of two files. */
 const A_TEXT = [

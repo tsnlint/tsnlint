@@ -8,6 +8,7 @@ import os from "node:os"
 import path from "node:path"
 import { after, test, type TestContext } from "node:test"
 import { pathToFileURL } from "node:url"
+import { programs } from "@tsnlint/common-tsrs"
 import {
   createMessageConnection,
   StreamMessageReader,
@@ -15,7 +16,6 @@ import {
   type MessageConnection,
 } from "vscode-jsonrpc/node"
 import { SESSION_REQUEST } from "./lsp.ts"
-import { serverCommand } from "./typescript7.ts"
 
 const BIN = path.resolve(import.meta.dirname, "../bin/tsnlint.js")
 
@@ -133,10 +133,15 @@ const flaggedOn = (...lines: ReadonlyArray<number>) => ({
   })),
 })
 
+/**
+ * The TypeScript 7 server itself (packages/common-tsrs links it beside `tsc`), not `tsc`, which
+ * connects to the one the workspace shares: a test stops it, and its sessions must end with it.
+ */
+const OWN_SERVER = programs(import.meta.dirname).tsrs
+
 /** An editor's own TypeScript 7 server with `src/a.ts` open, and the pipe of an API session on it. */
 const editor = async (t: TestContext) => {
-  const [command, args] = serverCommand(import.meta.dirname)
-  const server = started(t, command, args)
+  const server = started(t, OWN_SERVER, ["--lsp", "--stdio"])
   await initialized(server.connection)
   await open(server.connection, FILES["src/a.ts"] ?? "")
   await reportOf(server.connection, A)

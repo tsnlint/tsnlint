@@ -23,8 +23,8 @@ pnpm install
 pnpm check     # every package's type check, lint, format check, tests and build (turbo.json)
 ```
 
-Private packages hold the workspace's own tooling: `common-tsconfig` (the compiler options, and
-the editor's TypeScript 7) and `common-eslint-config` (the ESLint and Oxlint layers). tsnlint lints
+Private packages hold the workspace's own tooling: `common-tsconfig` (the compiler options),
+`common-tsrs` (the one TypeScript 7 server that `tsc`, the editor and ESLint share) and `common-eslint-config` (the ESLint and Oxlint layers). tsnlint lints
 itself with them, and `@tsnlint/core` with its own command too, over the example rule set.
 
 ### Dev container
@@ -34,8 +34,7 @@ on your machine from `.devcontainer/` alone, with no login; the first build take
 brings Node, pnpm, GitHub's CLI, Claude Code, and this repository's own tooling, built from source:
 
 - **`.devcontainer/extensions/`**: VS Code extensions. `claude-link` shares the window's language
-  servers with Claude Code, `tsgo-link` makes the editor's TypeScript 7 server available to ESLint,
-  `claude-sessions` resumes sessions left open, and `late-start` starts extensions that VS Code gave
+  servers with Claude Code, `claude-sessions` resumes sessions left open, and `late-start` starts extensions that VS Code gave
   up on while its window was hidden. Beside them, the tsnlint extension (`packages/vscode`) shows
   the rules on TypeScript 7, installed from its GitHub release at the version and SHA-256
   `.devcontainer/versions.env` pins.

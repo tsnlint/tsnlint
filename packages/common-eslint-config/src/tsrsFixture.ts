@@ -1,4 +1,4 @@
-// What tsgoLink.test.ts and tsgoLinkFallback.test.ts share: a project with a
+// What tsrs.test.ts lints with: a project with a
 // finding only types reveal, ESLint on the lint config's TypeScript 7 backend, and whether the
 // process started a TypeScript 7 server of its own.
 import { execFileSync } from "node:child_process"
@@ -11,7 +11,7 @@ import { PROJECT_SERVICE } from "./index.ts"
 
 /** A project with an assertion TypeScript's types make unnecessary. */
 export const fixture = (): string => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-tsgo-link-"))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-tsrs-link-"))
   fs.writeFileSync(
     path.join(root, "tsconfig.json"),
     JSON.stringify({

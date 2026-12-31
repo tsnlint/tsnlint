@@ -1,6 +1,6 @@
 // The judging of a language server's snapshots, what a
-// host running beside the editor's server keeps over an API session on it: the tsgo-link
-// extension's in VS Code, and relay-claude-common for Claude Code. Each project judged by the rule
+// host running beside the editor's server keeps over an API session on it: an
+// extension in VS Code, and relay-claude-common for Claude Code. Each project judged by the rule
 // sets of each tsnlint.config.ts its files have nearest above them (config.ts), once a snapshot
 // and config; the files' syntax trees kept per project across snapshots (a file read through
 // another project's options is

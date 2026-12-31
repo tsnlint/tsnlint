@@ -6,11 +6,11 @@
 // eslint.config is, one instance a config file, made again once the file changed. What a config
 // imports (the shared @tsnlint/common-eslint-config) stays as Node first loaded it: after a change to
 // it the worker is ended (`kill` of lintWorker.cjs) and the next file forks a fresh one. Started
-// with TSGO_LINK_PORT, so typed linting of a TypeScript file takes a session on the editor's
-// TypeScript 7 from tsgo-link (the lint config's tsgoLink.ts) rather than start its own. Beside
+// with TSRS_IN_WINDOW, so typed linting of a TypeScript file takes a session on the workspace's one
+// TypeScript 7 server (packages/common-tsrs) rather than start its own. Beside
 // ESLint, a JavaScript or TypeScript file in a package with an Oxlint config is linted by Oxlint,
 // run from the package's folder as its lint script runs it (its config the package's, kept
-// converted in node_modules/.cache/oxlint.json; types by tsgolint, a program of its own, the run
+// converted in node_modules/.cache/oxlint.json; types by tsrs, a program of its own, the run
 // 0.3 s and 180 MB at its peak in a large package, then gone) on the file on disk, only
 // while the disk reads Claude Code's copy: Oxlint reads no text it is handed.
 import { execFile } from "node:child_process"

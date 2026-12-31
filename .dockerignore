@@ -9,6 +9,7 @@
 !packages/config
 !packages/core
 !packages/common-tsconfig
+!packages/common-tsrs
 !.devcontainer/bin
 !.devcontainer/extensions
 !.devcontainer/plugins

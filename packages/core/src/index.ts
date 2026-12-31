@@ -1,6 +1,6 @@
 // tsnlint: lint rules on TypeScript 7 with ESLint's semantics, run on TypeScript 7's own API
 // rather than in ESLint. The host judges a project, the program the editor's language server holds
-// (the tsgo-link extension, Claude Code's relay: `connect`) or a session of the command line's
+// (an editor's extension, Claude Code's relay: `connect`) or a session of the command line's
 // (`tsnlint`, src/cli.ts), by the rule sets the nearest tsnlint.config.ts above each file
 // names. It knows no rule set, and no rule set imports it: a rule set fits the shape
 // @tsnlint/config defines (re-exported from ruleSet.ts), on which it is built. It began in

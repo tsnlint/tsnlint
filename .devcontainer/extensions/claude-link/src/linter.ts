@@ -15,9 +15,6 @@ const LINT_MS = 30_000
 /** How long the worker is kept with no file asked about before it is ended. */
 const IDLE_MS = 60_000
 
-/** tsgo-link's port, where the worker's lint config takes TypeScript 7 sessions (tsgoLink.ts). */
-const TSGO_LINK_PORT = "8793"
-
 /** claude-link's ESLint: a file's messages, none when no config lints it or linting failed. */
 export interface Linter {
   readonly lint: (file: string, text: string) => Promise<ReadonlyArray<LintMessage> | undefined>
@@ -56,7 +53,7 @@ export function linter(log: vscode.LogOutputChannel, worker: string): Linter {
     if (current?.connected === true) return current
     const child = fork(worker, [], {
       execArgv: [],
-      env: { ...process.env, TSGO_LINK_PORT },
+      env: { ...process.env, TSRS_IN_WINDOW: "1" },
       signal: stopping.signal,
       stdio: ["ignore", "ignore", "pipe", "ipc"],
     })

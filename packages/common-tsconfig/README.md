@@ -7,5 +7,4 @@ The compiler options this workspace's TypeScript projects extend. Private: not p
 - `browser.json`: code a bundler serves to browsers.
 - `effect.json`: beside one of those, the Effect language service's diagnostics.
 
-`bin/editor.mts` (the root's postinstall) writes `node_modules/.typescript7/tsc`, the TypeScript 7
-that the linters and the editor run.
+What checks them, the one TypeScript 7 server of the workspace, is `@tsnlint/common-tsrs`.

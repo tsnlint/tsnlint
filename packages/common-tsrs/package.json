@@ -1,0 +1,28 @@
+{
+  "name": "@tsnlint/common-tsrs",
+  "private": true,
+  "version": "0.1.0",
+  "description": "One running tsrs for a whole workspace: what tsc, the editor, ESLint, tsnlint and Claude Code connect to",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mts",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "link-typescript7": "./src/install/link.mts"
+  },
+  "scripts": {
+    "check": "pnpm run typecheck && pnpm run format:check && pnpm run test",
+    "typecheck": "tsc -b",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@effect/tsgo": "^0.79.0",
+    "@typescript/native": "npm:typescript@~7.1.2"
+  },
+  "devDependencies": {
+    "@tsnlint/common-tsconfig": "workspace:*",
+    "@types/node": "^26.6.11"
+  }
+}

@@ -22,7 +22,7 @@ language servers as Claude Code's TypeScript language server. It runs a server o
     Claude Code's copy, laid over the server's snapshot when the server has not read it yet, so
     answered at once; VS Code's own reports cover files in tabs alone), with
     ESLint's and Oxlint's findings from the lint worker below (ESLint's typed rules on
-    tsgo-link's sessions; Oxlint run from the file's package on the file on disk, while the disk
+    sessions of the workspace's tsrs; Oxlint run from the file's package on the file on disk, while the disk
     reads Claude Code's copy), and our rules' errors as the tsnlint extension judges the file
     (its `tsnlint.findings` command). Nothing is opened in the window for it. A file gone from
     disk, which Claude Code may still hold open, has no diagnostics, answered at once. The files
@@ -47,7 +47,7 @@ language servers as Claude Code's TypeScript language server. It runs a server o
     process forked with VS Code's Node, so a lint config's V8 settings and plugins stay out of the
     extension host, one for the window (about 0.37 GB with a package's config loaded, 0.54 GB once
     it linted TypeScript), ended after a minute with no file asked about and forked again by the
-    next, `TSGO_LINK_PORT` set so typed linting uses tsgo-link's sessions. VS Code's own JSON,
+    next, `TSRS_IN_WINDOW` set so typed linting takes a session that lasts with the window. VS Code's own JSON,
     CSS and HTML servers and its ESLint and Oxc extensions are asked for their reports by VS Code,
     for files in an editor alone, so a file in none has none of theirs (Oxc's server pushes only
     to a client that cannot ask; VS Code's can, so it waits to be asked). Without the

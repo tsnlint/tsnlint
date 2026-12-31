@@ -1,11 +1,13 @@
-// The bridge's worker (tsgoLink.ts): asks tsgo-link for an API session on the
-// editor's TypeScript 7 server, holds TypeScript 7's async client on its socket, and answers each
+// The bridge's worker (transport.mts): takes an API session on the workspace's tsrs, holds
+// TypeScript 7's async client on its socket, and answers each
 // synchronous request the main thread posts, which waits on the shared flag until the answer is
 // posted. The async client is TypeScript 7's own (dist/api/async/client.js, `createClient`), which
 // its package exports no path to: loaded from the installed @typescript/native's folder, its
 // requests the very ones the synchronous client makes (`apiRequest`, `apiRequestBinary`).
+import { spawn } from "node:child_process"
 import { createRequire } from "node:module"
 import path from "node:path"
+import { text } from "node:stream/consumers"
 import { pathToFileURL } from "node:url"
 import { workerData, type MessagePort } from "node:worker_threads"
 
@@ -16,7 +18,7 @@ interface Client {
   readonly close: () => void
 }
 
-/** What tsgoLink.ts hands the worker: the flag's memory and the channel's end. */
+/** What transport.mts hands the worker: the flag's memory and the channel's end. */
 const isData = (
   data: unknown,
 ): data is { readonly shared: SharedArrayBuffer; readonly port: MessagePort } =>
@@ -51,28 +53,56 @@ const clientFactory = async (): Promise<(options: { readonly pipe: string }) => 
   return loaded.createClient
 }
 
-/** The socket of a session tsgo-link on `linkPort` hands out for `folder`. */
-const session = async (linkPort: number, folder: string): Promise<string> => {
-  const response = await fetch(`http://127.0.0.1:${String(linkPort)}/session`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ folder }),
-    signal: AbortSignal.timeout(4000),
+/** What stands where TypeScript 7's executable is, as its API's clients find it. */
+const executable = async (): Promise<string> => {
+  const native = path.dirname(
+    createRequire(import.meta.url).resolve("@typescript/native/package.json"),
+  )
+  const loaded: unknown = await import(
+    pathToFileURL(path.join(native, "dist/api/nodeProcess.js")).href
+  )
+  const found: unknown =
+    typeof loaded === "object" && loaded !== null
+      ? Reflect.get(loaded, "getDefaultExePath")
+      : undefined
+  const file: unknown =
+    typeof found === "function" ? Reflect.apply(found, undefined, []) : undefined
+  if (typeof file !== "string") throw new TypeError(`${native} names no executable`)
+  return file
+}
+
+/**
+ * The socket of a session on the workspace's tsrs, held for as long as this process runs: its
+ * program answers a line of JSON and keeps the session until its stdin ends.
+ */
+const session = async (inWindow: boolean): Promise<string> => {
+  const child = spawn(await executable(), ["--session", ...(inWindow ? ["--window"] : [])], {
+    stdio: ["pipe", "pipe", "pipe"],
   })
-  const body: unknown = await response.json()
+  const said = await new Promise<string>((resolve, reject) => {
+    const errors = text(child.stderr)
+    child.stdout.once("data", (chunk: Buffer) => {
+      resolve(chunk.toString())
+    })
+    child.once("error", reject)
+    child.once("exit", () => {
+      void errors.then((printed) => {
+        reject(new Error(printed.trim() || "the program at lib/tsc handed out no session"))
+      })
+    })
+  })
+  const body: unknown = JSON.parse(said)
   const pipe: unknown =
     typeof body === "object" && body !== null ? Reflect.get(body, "pipe") : undefined
-  if (typeof pipe !== "string" || !response.ok) {
-    throw new Error(`tsgo-link handed out no session: ${JSON.stringify(body)}`)
-  }
+  if (typeof pipe !== "string") throw new TypeError(`no session: ${said}`)
   return pipe
 }
 
-/** The worker, on what tsgoLink.ts handed it. */
+/** The worker, on what transport.mts handed it. */
 const main = async (data: unknown): Promise<void> => {
   /** What the main thread posts. */
   type Asked =
-    | { readonly kind: "open"; readonly port: number; readonly folder: string }
+    | { readonly kind: "open"; readonly inWindow: boolean }
     | { readonly kind: "text"; readonly method: string; readonly payload: string | undefined }
     | { readonly kind: "binary"; readonly method: string; readonly payload: Uint8Array }
     | { readonly kind: "close" }
@@ -133,7 +163,7 @@ const main = async (data: unknown): Promise<void> => {
       return
     }
     try {
-      const pipe = await session(asked.port, asked.folder)
+      const pipe = await session(asked.inWindow)
       const handle = serve(createClient({ pipe }))
       port.on("message", (next: Asked) => {
         void handle(next)
