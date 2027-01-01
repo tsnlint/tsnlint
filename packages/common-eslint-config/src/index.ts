@@ -96,10 +96,24 @@ export const TESTS = frozen([
  * The rules left out of the plugins' whole sets, by why (measured on every project the day the
  * sets came on: what each would find, what it would cost).
  */
-/** eslint-plugin-yml's rules for the layout Prettier writes (its flat/prettier config's). */
-const YML_LAYOUT: ReadonlyArray<string> = Object.freeze(
-  ymlPlugin.configs["flat/prettier"].flatMap((config) => Object.keys(config.rules ?? {})),
-)
+/**
+ * A plugin's layout rules (ESLint's `layout` type): Prettier writes the layout of every language
+ * it formats, TOML's too (prettier-plugin-toml).
+ */
+function layoutOf(
+  plugin: { readonly rules?: Readonly<Record<string, unknown>> | undefined },
+  prefix: string,
+): ReadonlyArray<string> {
+  return Object.freeze(
+    Object.entries(plugin.rules ?? {})
+      .filter(([, rule]) => {
+        const meta: unknown =
+          typeof rule === "object" && rule !== null ? Reflect.get(rule, "meta") : undefined
+        return typeof meta === "object" && meta !== null && Reflect.get(meta, "type") === "layout"
+      })
+      .map(([name]) => `${prefix}/${name}`),
+  )
+}
 
 export const EXCLUDED = Object.freeze({
   // One of two rules that cannot both hold, the other kept: no-ternary (unicorn's prefer-ternary),
@@ -238,8 +252,11 @@ export const EXCLUDED = Object.freeze({
     "html/no-trailing-spaces",
     "html/quotes",
     "html/require-closing-tags",
-    // YAML's layout, Prettier's too.
-    ...YML_LAYOUT,
+    // Every layout rule of the plugins for the other languages (YAML's, TOML's, HTML's), by its
+    // type: Prettier's, as it formats them all.
+    ...layoutOf(ymlPlugin, "yml"),
+    ...layoutOf(tomlPlugin, "toml"),
+    ...layoutOf(htmlPlugin, "html"),
   ]),
   // A change of a contract or of behaviour: null is GraphQL's, JSON's and React's (refs);
   // snake_case names are the servers' fields; an `on…` handler replaced is not a listener
@@ -269,6 +286,9 @@ export const EXCLUDED = Object.freeze({
   // types deeply readonly (every parameter, return and variable, and every declared type: 4,142 and
   // 167 findings).
   taste: Object.freeze([
+    // YAML's quotes, which its fix takes off where a YAML 1.1 reader (PyYAML) then reads another
+    // type ("2026-12-02" a date) or a flow mapping no longer parses.
+    "yml/plain-scalar",
     // Metadata (a title, line numbers) on every fenced code block: the snippets need none.
     "markdown/fenced-code-meta",
     "functional/prefer-immutable-types",
@@ -970,6 +990,8 @@ export function css(files: Linter.Config["files"] = ["**/*.css"]): Layer {
           "error",
           {
             allowProperties: [
+              // A box a page break cuts drawn whole on each side, where it is supported.
+              "box-decoration-break",
               "content-visibility",
               "line-clamp",
               "overscroll-behavior",
@@ -1050,7 +1072,12 @@ export function markdown(files: Linter.Config["files"] = ["**/*.md"]): Layer {
       files,
       language: "markdown/gfm",
       plugins: { markdown: markdownPlugin },
-      rules: everyRule(markdownPlugin, "markdown", "markdown/gfm"),
+      rules: {
+        ...everyRule(markdownPlugin, "markdown", "markdown/gfm"),
+        // * A heading repeats under different parents (each section's Takeaway, each dated
+        // * note's Checked): only one repeated among its siblings is a mistake.
+        "markdown/no-duplicate-headings": ["error", { checkSiblingsOnly: true }],
+      },
     },
   ]
 }
@@ -1073,8 +1100,9 @@ export function yaml(files: Linter.Config["files"] = ["**/*.{yml,yaml}"]): Layer
 
 /**
  * TOML: every rule of eslint-plugin-toml on `files`, less the
- * excluded: the Python packages' pyproject.toml. Prettier has no TOML, so its layout rules are
- * the files' only formatter (`eslint --fix` writes them).
+ * excluded, its layout among them: the Python packages' pyproject.toml. Prettier writes the
+ * layout, as it does every language's, through prettier-plugin-toml, which the project's Prettier
+ * configuration names (else Prettier has no parser for TOML and prettier/prettier fails on it).
  */
 export function toml(files: Linter.Config["files"] = ["**/*.toml"]): Layer {
   return [
@@ -1112,7 +1140,10 @@ export function graphql(files: Linter.Config["files"] = ["**/*.{graphql,graphqls
     {
       name: "workspace/graphql",
       files,
-      languageOptions: { parser: graphqlPlugin.parser },
+      // * No graphql-config file is read (an empty one given): the rules here read the document
+      // * alone, and a project's graphql.config.ts may be its code generator's, not graphql-config's
+      // * (a module the parser's loader could not even load, as `import.meta` in CommonJS).
+      languageOptions: { parser: graphqlPlugin.parser, parserOptions: { graphQLConfig: {} } },
       plugins: { "@graphql-eslint": graphqlRules },
       rules: Object.fromEntries(
         Object.entries(everyRule(graphqlPlugin, "@graphql-eslint")).filter(
