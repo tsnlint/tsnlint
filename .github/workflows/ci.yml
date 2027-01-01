@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# A pull request's run gives way to its next push; a branch's is never cut off, as it may be releasing.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,32 +34,46 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: |
             turbo-${{ runner.os }}-${{ github.ref_name }}-
             turbo-${{ runner.os }}-
 
-      # Every package's type check, lint, format check, tests and build (turbo.json).
+      # Every package's type check, lint, format check, tests and build (turbo.json), what a
+      # change does not reach answered by Turborepo's cache.
       - name: Check
         env:
           # Type-aware lint rules over a whole package need more than Node's default heap.
           NODE_OPTIONS: --max-old-space-size=8192
-        run: pnpm check
+        run: pnpm turbo run check --continue --concurrency=3
+      # Kept when a check failed too: the next run repeats that one alone.
+      - uses: actions/cache/save@v6
+        if: "!cancelled()"
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}-${{ github.run_attempt }}
 
       # Each package releases on its own (semantic-release-monorepo: only the commits that touch
       # it count), tagged by its folder: config-v*, core-v*, vscode-v*. config goes first: core
       # depends on it, by the version config is released as (scripts/release-dependencies.mts,
       # which reads the version written here, /tmp/release-versions/<pkg>, for one about to be).
       - name: Dry Run Semantic Release & Pack
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The version the commits call for, none where they call for none; a dry run that fails
+          # fails the job, as the release below runs for those with a version alone.
+          next() {
+            pnpm exec semantic-release --dry-run > "/tmp/dry-run-$1.log" || { cat "/tmp/dry-run-$1.log" >&2; return 1; }
+            sed -n 's/.*[Nn]ext release version is \([^ ]*\).*/\1/p' "/tmp/dry-run-$1.log"
+          }
           for pkg in config core; do
             cd "$GITHUB_WORKSPACE/packages/$pkg"
-            VERSION=$(pnpm exec semantic-release --dry-run | grep -i "next release version is" | awk '{print $NF}')
+            VERSION=$(next $pkg)
             [ -n "$VERSION" ] || continue
             # Named as the tag (.releaserc.json's assets).
             rm -rf /tmp/releases/$pkg
@@ -72,11 +94,13 @@ jobs:
       # (packages/vscode/.releaserc.json), built with the version about to be released:
       # releases/download/vscode-v1.2.3/tsnlint-1.2.3.vsix.
       - name: Dry Run Semantic Release & Package the VS Code extension
+        if: github.event_name == 'push'
         working-directory: packages/vscode
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(pnpm exec semantic-release --dry-run | grep -i "next release version is" | awk '{print $NF}')
+          pnpm exec semantic-release --dry-run > /tmp/dry-run-vscode.log || { cat /tmp/dry-run-vscode.log >&2; exit 1; }
+          VERSION=$(sed -n 's/.*[Nn]ext release version is \([^ ]*\).*/\1/p' /tmp/dry-run-vscode.log)
           if [ -n "$VERSION" ]; then
             rm -rf /tmp/releases/vscode
             mkdir -p /tmp/releases/vscode
@@ -89,9 +113,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           for pkg in config core; do
-            # A package the dry run found a release for (the pack above wrote its dependencies).
-            if [ -f /tmp/release-versions/$pkg ]; then node scripts/release-dependencies.mts $pkg; fi
+            # The packages the dry run found a release for (the pack above wrote their dependencies).
+            [ -f /tmp/release-versions/$pkg ] || continue
+            node scripts/release-dependencies.mts $pkg
             (cd packages/$pkg && pnpm exec semantic-release)
           done
           # After core, whose `tsnlint --lsp` it runs.
-          (cd packages/vscode && pnpm exec semantic-release)
+          if [ -d /tmp/releases/vscode ]; then (cd packages/vscode && pnpm exec semantic-release); fi
