@@ -195,7 +195,9 @@ test("the HTTP endpoint refuses browsers, other hosts and other methods", async 
   }
 })
 
-test("calls run one at a time in order", async () => {
+test("calls run one at a time in order", async (t) => {
+  // The slow call's wait on the test's clock: moved past it once the queue has started it.
+  t.mock.timers.enable({ apis: ["setTimeout"] })
   const queue = serial()
   const ran = mock.fn<(call: string) => void>()
   const slow = queue(async () => {
@@ -211,6 +213,11 @@ test("calls run one at a time in order", async () => {
   const fast = queue(() => {
     ran("fast")
   })
+  await new Promise((turned) => {
+    setImmediate(turned)
+  })
+  assert.equal(ran.mock.callCount(), 0)
+  t.mock.timers.tick(30)
   await Promise.allSettled([slow, failing, fast])
   assert.deepStrictEqual(
     ran.mock.calls.map((call) => call.arguments[0]),
