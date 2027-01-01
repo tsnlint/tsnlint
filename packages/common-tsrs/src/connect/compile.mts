@@ -41,6 +41,26 @@ interface Api {
 
 type Format = (diagnostics: ReadonlyArray<Diagnostic>, host: object) => string
 
+/** TypeScript 7's API module and its diagnostics' formatter, as much of them as `tsc` asks of. */
+interface Modules {
+  readonly API: { readonly fromLSPConnection: (options: object) => Promise<Api> }
+  readonly formatDiagnostics: Format
+  readonly formatDiagnosticsWithColorAndContext: Format
+}
+
+/** The modules of TypeScript 7's package at `native` that `tsc` uses. */
+const loaded = async (native: string): Promise<Modules> => {
+  const load = async (file: string): Promise<unknown> =>
+    import(pathToFileURL(path.join(native, "dist/api", file)).href)
+  const [api, formatter] = await Promise.all([load("async/api.js"), load("diagnosticFormatter.js")])
+  return {
+    // oxlint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- TypeScript 7's API module, declared apart from this package: typed by the part tsc calls
+    ...(api as Pick<Modules, "API">),
+    // oxlint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- its formatter, likewise
+    ...(formatter as Omit<Modules, "API">),
+  }
+}
+
 /** What a `tsc` was asked for. */
 export type Asked =
   | { readonly kind: "build"; readonly projects: ReadonlyArray<string>; readonly force: boolean }
@@ -54,14 +74,16 @@ const configOf = (name: string): string => {
     : file
 }
 
+/** An error naming `arg`, which this `tsc` does not take. */
+const refused = (arg: string): never => {
+  throw new Error(
+    `tsc ${arg}: not taken. This tsc runs on the workspace's one tsrs, as \`tsc -b [PROJECT...] [--force]\` or \`tsc -p PROJECT [--noCheck]\`.`,
+  )
+}
+
 /** `args` as what they ask for; an error naming the first this `tsc` does not take. */
 export const asked = (args: ReadonlyArray<string>): Asked => {
   const [first, ...rest] = args
-  const refused = (arg: string): never => {
-    throw new Error(
-      `tsc ${arg}: not taken. This tsc runs on the workspace's one tsrs, as \`tsc -b [PROJECT...] [--force]\` or \`tsc -p PROJECT [--noCheck]\`.`,
-    )
-  }
   if (first === "-b" || first === "--build") {
     const projects = rest.filter((arg) => !arg.startsWith("-"))
     const other = rest.find((arg) => arg.startsWith("-") && arg !== "--force" && arg !== "-f")
@@ -73,7 +95,7 @@ export const asked = (args: ReadonlyArray<string>): Asked => {
     }
   }
   const [project, ...options] = rest
-  if ((first !== "-p" && first !== "--project") || project === undefined) {
+  if (project === undefined || (first !== "-p" && first !== "--project")) {
     return refused(first ?? "without arguments")
   }
   const other = options.find((arg) => arg !== "--noCheck")
@@ -93,19 +115,21 @@ const compiled = async (
   const opened = snapshot.getConfiguredProject(project)
   if (opened === undefined) throw new Error(`${project} could not be opened`)
   const { program } = opened
-  const found = [
+  const parsed = [
     ...(await program.getConfigFileParsingDiagnostics()),
     ...(await program.getSyntacticDiagnostics()),
   ]
-  if (check && found.length === 0) {
-    found.push(
-      ...(await program.getGlobalDiagnostics()),
-      ...(await program.getSemanticDiagnostics()),
-    )
-  }
+  const checked =
+    check && parsed.length === 0
+      ? [
+          ...parsed,
+          ...(await program.getGlobalDiagnostics()),
+          ...(await program.getSemanticDiagnostics()),
+        ]
+      : parsed
   const { emitSkipped, diagnostics } = await program.emit()
-  found.push(...diagnostics)
-  if (!found.some(({ category }) => category === ERROR)) return [found, 0]
+  const found = [...checked, ...diagnostics]
+  if (found.every(({ category }) => category !== ERROR)) return [found, 0]
   return [found, emitSkipped ? 1 : 2]
 }
 
@@ -116,17 +140,7 @@ export const tsc = async (
   args: ReadonlyArray<string>,
 ): Promise<number> => {
   const wanted = asked(args)
-  const load = async (file: string): Promise<unknown> =>
-    import(pathToFileURL(path.join(native, "dist/api", file)).href)
-  const { API } = (await load("async/api.js")) as {
-    readonly API: { readonly fromLSPConnection: (options: object) => Promise<Api> }
-  }
-  const { formatDiagnostics, formatDiagnosticsWithColorAndContext } = (await load(
-    "diagnosticFormatter.js",
-  )) as {
-    readonly formatDiagnostics: Format
-    readonly formatDiagnosticsWithColorAndContext: Format
-  }
+  const { API, formatDiagnostics, formatDiagnosticsWithColorAndContext } = await loaded(native)
   const { pipe, close } = await session(home)
   try {
     const api = await API.fromLSPConnection({ pipe })

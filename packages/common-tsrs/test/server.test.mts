@@ -6,15 +6,28 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { after, test } from "node:test"
+import { setTimeout as sleep } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
-import { changed, documents } from "../src/server/documents.mts"
-import { framed, reader, type Message } from "../src/server/messages.mts"
-import { executable, native } from "../src/install/find.mts"
+import * as MutableRef from "effect/MutableRef"
+import { executable, native } from "#/install/find"
+import { changed, documents } from "#/server/documents"
+import { framed, reader, type Message } from "#/server/messages"
+import { field, withEntry } from "#/values"
 
 const ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shared-tsrs-")))
 const HOME = path.join(ROOT, "node_modules/.typescript7")
-const CONNECTOR = [path.join(import.meta.dirname, "../src/connect/tsc.mts"), HOME, native()]
+const CONNECTOR = Object.freeze([
+  path.join(import.meta.dirname, "../src/connect/tsc.mts"),
+  HOME,
+  native(),
+])
 process.env.TSRS_IDLE_MS = "1000"
+
+/** How long a process of the test may run: a hung one fails it rather than holding it. */
+const PROCESS_MS = 120_000
+
+/** How long `ps` and `lsof` may take. */
+const LIST_MS = 10_000
 
 fs.mkdirSync(HOME, { recursive: true })
 fs.mkdirSync(path.join(ROOT, "src"))
@@ -27,21 +40,49 @@ write(
   '{"compilerOptions":{"strict":true,"outDir":"dist","rootDir":"src","module":"nodenext","target":"es2024","types":[]},"include":["src"]}',
 )
 
-const children = new Set<ChildProcess>()
+/** The processes the test started and has not yet seen end. */
+const running = (): {
+  readonly add: (child: ChildProcess) => void
+  readonly remove: (child: ChildProcess) => void
+  readonly all: () => ReadonlySet<ChildProcess>
+} => {
+  const children = MutableRef.make<ReadonlySet<ChildProcess>>(new Set())
+  return {
+    add: (child) => {
+      MutableRef.set(children, new Set([...MutableRef.get(children), child]))
+    },
+    remove: (child) => {
+      MutableRef.set(
+        children,
+        new Set([...MutableRef.get(children)].filter((one) => one !== child)),
+      )
+    },
+    all: () => MutableRef.get(children),
+  }
+}
+const children = running()
 after(() => {
-  for (const child of children) child.kill()
+  children.all().forEach((child) => {
+    child.kill()
+  })
   fs.rmSync(ROOT, { recursive: true, force: true })
 })
 
 /** The connector with `args`: its exit code and what it printed. */
 const tsc = async (...args: ReadonlyArray<string>): Promise<readonly [number | null, string]> => {
-  const child = spawn(process.execPath, [...CONNECTOR, ...args], { cwd: ROOT })
-  const said: Array<string> = []
-  child.stdout.on("data", (chunk: Buffer) => said.push(chunk.toString()))
-  child.stderr.on("data", (chunk: Buffer) => said.push(chunk.toString()))
+  const child = spawn(process.execPath, [...CONNECTOR, ...args], {
+    cwd: ROOT,
+    timeout: PROCESS_MS,
+  })
+  const said = MutableRef.make("")
+  const heard = (chunk: Buffer): void => {
+    MutableRef.set(said, MutableRef.get(said) + chunk.toString())
+  }
+  child.stdout.on("data", heard)
+  child.stderr.on("data", heard)
   return new Promise((resolve) => {
     child.once("close", (code) => {
-      resolve([code, said.join("")])
+      resolve([code, MutableRef.get(said)])
     })
   })
 }
@@ -50,7 +91,10 @@ const tsc = async (...args: ReadonlyArray<string>): Promise<readonly [number | n
 const folderOf = (pid: string): string | undefined => {
   try {
     if (process.platform === "linux") return fs.readlinkSync(`/proc/${pid}/cwd`)
-    const told = execFileSync("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], { encoding: "utf8" })
+    const told = execFileSync("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], {
+      encoding: "utf8",
+      timeout: LIST_MS,
+    })
     return /^n(?<folder>.*)$/mu.exec(told)?.groups?.folder
   } catch {
     return undefined
@@ -59,40 +103,65 @@ const folderOf = (pid: string): string | undefined => {
 
 /** The tsrs processes serving this test's project. */
 const pids = (): ReadonlyArray<string> =>
-  execFileSync("ps", ["-A", "-o", "pid=,args="], { encoding: "utf8" })
+  execFileSync("ps", ["-A", "-o", "pid=,args="], { encoding: "utf8", timeout: LIST_MS })
     .split("\n")
     .filter((line) => line.includes("tsrs --lsp"))
-    .map((line) => line.trim().split(" ")[0] ?? "")
+    .map((line) => line.trim().split(" ", 1)[0] ?? "")
     .filter((pid) => folderOf(pid) === ROOT)
 
 const servers = (): number => pids().length
 
+/** The diagnostics' codes in a `textDocument/diagnostic` answer's result. */
+const codesIn = (result: unknown): ReadonlyArray<number> => {
+  const items = field(result, "items")
+  return Array.isArray(items)
+    ? items
+        .map((item: unknown) => field(item, "code"))
+        .filter((code): code is number => typeof code === "number")
+    : []
+}
+
 /** A language client on the connector. */
-const WINDOW = { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } }
-const editor = async (processId = process.pid, capabilities: object = WINDOW) => {
+const WINDOW = Object.freeze({
+  workspace: Object.freeze({ didChangeWatchedFiles: Object.freeze({ dynamicRegistration: true }) }),
+})
+const editor = async (
+  processId = process.pid,
+  capabilities: object = WINDOW,
+): Promise<{
+  readonly tell: (method: string, params: unknown) => void
+  readonly codes: (uri: string) => Promise<ReadonlyArray<number>>
+  readonly registered: () => ReadonlyArray<unknown>
+  readonly close: () => Promise<void>
+}> => {
   const child = spawn(process.execPath, [...CONNECTOR, "--lsp", "--stdio"], {
     stdio: ["pipe", "pipe", "inherit"],
+    timeout: PROCESS_MS,
   })
   children.add(child)
-  const waiting = new Map<unknown, (message: Message) => void>()
-  const registered: Array<object> = []
-  let asked = 0
+  const waiting = MutableRef.make<ReadonlyMap<unknown, (message: Message) => void>>(new Map())
+  const registered = MutableRef.make<ReadonlyArray<unknown>>([])
+  const asked = MutableRef.make(0)
   child.stdout.on(
     "data",
     reader((message) => {
-      if (message.method === undefined) waiting.get(message.id)?.(message)
+      if (message.method === undefined) MutableRef.get(waiting).get(message.id)?.(message)
       else if (message.id !== undefined) {
-        const { registrations = [] } = message.params as { registrations?: ReadonlyArray<object> }
-        registered.push(...registrations)
+        const registrations = field(message.params, "registrations")
+        if (Array.isArray(registrations)) {
+          const told: ReadonlyArray<unknown> = registrations
+          MutableRef.set(registered, [...MutableRef.get(registered), ...told])
+        }
         child.stdin.write(framed({ id: message.id, result: null }))
       }
     }),
   )
   const ask = async (method: string, params: unknown): Promise<Message> =>
     new Promise((resolve) => {
-      asked += 1
-      waiting.set(asked, resolve)
-      child.stdin.write(framed({ id: asked, method, params }))
+      const id = MutableRef.get(asked) + 1
+      MutableRef.set(asked, id)
+      MutableRef.set(waiting, withEntry(MutableRef.get(waiting), id, resolve))
+      child.stdin.write(framed({ id, method, params }))
     })
   const tell = (method: string, params: unknown): void => {
     child.stdin.write(framed({ method, params }))
@@ -103,26 +172,26 @@ const editor = async (processId = process.pid, capabilities: object = WINDOW) =>
     capabilities,
   })
   tell("initialized", {})
-  const codes = async (uri: string): Promise<ReadonlyArray<number>> => {
-    const { result } = await ask("textDocument/diagnostic", { textDocument: { uri } })
-    return (result as { items: ReadonlyArray<{ code: number }> }).items.map(({ code }) => code)
-  }
   return {
     tell,
-    codes,
-    registered,
-    close: async (): Promise<void> => {
-      children.delete(child)
-      await new Promise((resolve) => {
+    codes: async (uri) => {
+      const { result } = await ask("textDocument/diagnostic", { textDocument: { uri } })
+      return codesIn(result)
+    },
+    registered: () => MutableRef.get(registered),
+    close: async () => {
+      children.remove(child)
+      const closed = new Promise((resolve) => {
         child.once("close", resolve)
-        child.stdin.end()
       })
+      child.stdin.end()
+      await closed
     },
   }
 }
 
 const A = pathToFileURL(path.join(ROOT, "src/a.ts")).href
-const opened = (text: string) => ({
+const opened = (text: string): object => ({
   textDocument: { uri: A, languageId: "typescript", version: 1, text },
 })
 
@@ -159,7 +228,8 @@ test("editors and commands share one tsrs, a command reading the disk beside an 
   assert.equal(code, 0)
   assert.equal(servers(), 1)
   write("src/b.ts", "export const b: number = 'x'\n")
-  assert.equal((await tsc("-p", "."))[0], 2)
+  const [failed] = await tsc("-p", ".")
+  assert.equal(failed, 2)
   fs.rmSync(path.join(ROOT, "src/b.ts"))
 
   again.tell("textDocument/didOpen", opened("export const a: number = 1\n"))
@@ -174,19 +244,16 @@ test("editors and commands share one tsrs, a command reading the disk beside an 
 })
 
 test("a client joined to another's tsrs keeps it when the other's process ends", async () => {
-  const other = spawn("sleep", ["60"], { stdio: "ignore" })
+  const other = spawn("sleep", ["60"], { stdio: "ignore", timeout: PROCESS_MS })
   children.add(other)
   const first = await editor(other.pid)
   const second = await editor()
   other.kill()
   await first.close()
   // * tsrs looks for the process it was given every few seconds.
-  await new Promise((later) => setTimeout(later, 12_000))
+  await sleep(12_000)
   second.tell("textDocument/didOpen", opened("export const a: number = 'x'\n"))
-  const answered = await Promise.race([
-    second.codes(A),
-    new Promise((later) => setTimeout(later, 3000, "no answer")),
-  ])
+  const answered = await Promise.race([second.codes(A), sleep(3000, "no answer")])
   assert.deepEqual(answered, [2322])
   await second.close()
 })
@@ -194,12 +261,15 @@ test("a client joined to another's tsrs keeps it when the other's process ends",
 test("a client that connects as the shared process ends as idle is served by the next", async () => {
   write("src/a.ts", "export const a: number = 1\n")
   assert.deepEqual(await tsc("-p", "."), [0, ""])
-  const shared = execFileSync("ps", ["-o", "ppid=", "-p", pids()[0] ?? ""], { encoding: "utf8" })
+  const shared = execFileSync("ps", ["-o", "ppid=", "-p", pids()[0] ?? ""], {
+    encoding: "utf8",
+    timeout: LIST_MS,
+  })
   // * Held still past its idle time, as on a busy machine: it wakes to end, the client waiting.
   process.kill(Number(shared), "SIGSTOP")
-  await new Promise((later) => setTimeout(later, 1500))
+  await sleep(1500)
   const waiting = [tsc("-p", "."), tsc("-p", "."), tsc("-p", ".")]
-  await new Promise((later) => setTimeout(later, 1000))
+  await sleep(1000)
   process.kill(Number(shared), "SIGCONT")
   assert.deepEqual(await Promise.all(waiting), [
     [0, ""],
@@ -210,19 +280,19 @@ test("a client that connects as the shared process ends as idle is served by the
 
 const B = pathToFileURL(path.join(ROOT, "src/b.ts")).href
 const USES_A = 'import { a } from "./a.js"\nexport const b: number = a\n'
-const openB = {
-  textDocument: { uri: B, languageId: "typescript", version: 1, text: USES_A },
-}
+const openB = Object.freeze({
+  textDocument: Object.freeze({ uri: B, languageId: "typescript", version: 1, text: USES_A }),
+})
 
 test("a window joins the tsrs that runs, and is told what changed with none there", async () => {
   write("src/a.ts", "export const a: number = 1\n")
   write("src/b.ts", USES_A)
   assert.deepEqual(await tsc("-p", "."), [0, ""])
-  const running = pids()
-  assert.equal(running.length, 1)
+  const serving = pids()
+  assert.equal(serving.length, 1)
 
   const first = await editor()
-  assert.deepEqual(pids(), running)
+  assert.deepEqual(pids(), serving)
   first.tell("textDocument/didOpen", openB)
   assert.deepEqual(await first.codes(B), [])
   await first.close()
@@ -231,7 +301,7 @@ test("a window joins the tsrs that runs, and is told what changed with none ther
   const second = await editor()
   second.tell("textDocument/didOpen", openB)
   assert.deepEqual(await second.codes(B), [2322])
-  assert.ok(second.registered.length > 0, "it is asked to report the files that change")
+  assert.ok(second.registered().length > 0, "it is asked to report the files that change")
   await second.close()
 
   fs.rmSync(path.join(ROOT, "src/a.ts"))
@@ -239,7 +309,7 @@ test("a window joins the tsrs that runs, and is told what changed with none ther
   third.tell("textDocument/didOpen", openB)
   assert.deepEqual(await third.codes(B), [2307])
   await third.close()
-  assert.deepEqual(pids(), running)
+  assert.deepEqual(pids(), serving)
 })
 
 test("a client that watches no files is told of them all the same", async () => {
@@ -248,7 +318,7 @@ test("a client that watches no files is told of them all the same", async () => 
   claude.tell("textDocument/didOpen", openB)
   assert.deepEqual(await claude.codes(B), [])
   write("src/a.ts", "export const a: string = 'x'\n")
-  await new Promise((later) => setTimeout(later, 2100))
+  await sleep(2100)
   assert.deepEqual(await claude.codes(B), [2322])
   await claude.close()
   fs.rmSync(path.join(ROOT, "src/b.ts"))
@@ -257,24 +327,36 @@ test("a client that watches no files is told of them all the same", async () => 
 test("a window unlike the last, or packages installed since, start another tsrs", async () => {
   const [before] = pids()
   const updated = await editor(process.pid, { ...WINDOW, textDocument: {} })
-  const [after] = pids()
-  assert.notEqual(after, before)
+  const [later] = pids()
+  assert.notEqual(later, before)
   assert.equal(servers(), 1)
   await updated.close()
   write("node_modules/.modules.yaml", "")
-  assert.equal((await tsc("-p", "."))[0], 0)
-  assert.notEqual(pids()[0], after)
+  const [code] = await tsc("-p", ".")
+  assert.equal(code, 0)
+  assert.notEqual(pids()[0], later)
   assert.equal(servers(), 1)
 })
 
+/** Once no tsrs serves the project, or `until` has come. */
+const allGone = async (until: number): Promise<void> => {
+  if (servers() === 0 || Date.now() >= until) return
+  await sleep(100)
+  await allGone(until)
+}
+
 test("it is gone once nothing has used it", async () => {
-  const until = Date.now() + 15_000
-  while (servers() > 0 && Date.now() < until) await new Promise((later) => setTimeout(later, 100))
+  await allGone(Date.now() + 15_000)
   assert.equal(servers(), 0)
 })
 
+/** A position in a text: its line and its character in it. */
+const at = (line: number, character: number): { line: number; character: number } => ({
+  line,
+  character,
+})
+
 test("a change is made in the text as its range counts", () => {
-  const at = (line: number, character: number) => ({ line, character })
   assert.equal(
     changed("a\r\nbc\nd", [{ range: { start: at(1, 1), end: at(2, 0) }, text: "X" }]),
     "a\r\nbXd",
@@ -284,15 +366,17 @@ test("a change is made in the text as its range counts", () => {
 })
 
 test("a file two clients hold is opened once and closed with the last", () => {
-  const told: Array<string> = []
-  const open = documents((method) => told.push(method))
+  const told = MutableRef.make<ReadonlyArray<string>>([])
+  const open = documents((method) => {
+    MutableRef.set(told, [...MutableRef.get(told), method])
+  })
   const [one, two] = [{}, {}]
   const close = { textDocument: { uri: A } }
   open.heard(one, "textDocument/didOpen", opened("1"))
   open.heard(two, "textDocument/didOpen", opened("2"))
   open.heard(one, "textDocument/didClose", close)
-  assert.deepEqual(told, ["textDocument/didOpen", "textDocument/didChange"])
+  assert.deepEqual(MutableRef.get(told), ["textDocument/didOpen", "textDocument/didChange"])
   open.left(two)
-  assert.equal(told.at(-1), "textDocument/didClose")
+  assert.equal(MutableRef.get(told).at(-1), "textDocument/didClose")
   assert.equal(open.heard(one, "textDocument/didSave", close), false)
 })

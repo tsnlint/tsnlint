@@ -6,10 +6,12 @@
 import { spawn } from "node:child_process"
 import type { Socket } from "node:net"
 import { pathToFileURL } from "node:url"
-import { same, watches, type Profile } from "./profile.mts"
+import * as MutableRef from "effect/MutableRef"
+import { field, withEntry, withoutEntry } from "#/values"
 import { documents } from "./documents.mts"
 import { files } from "./files.mts"
 import { framed, reader, type Message } from "./messages.mts"
+import { same, watches, type Profile } from "./profile.mts"
 
 /** A language client, a `window` being one that reports the files that change on disk. */
 interface Client {
@@ -17,14 +19,28 @@ interface Client {
   readonly window: boolean
 }
 
-type Waiting = (message: Message) => void
-
 /** What tsrs asks its client to report: kept, for the windows that join later. */
 interface Registration {
   readonly id: string
 }
 
-export type Instance = ReturnType<typeof instance>
+/** One tsrs and what is on it. */
+export interface Instance {
+  /** Whether a window like `other` can join it: started with the same, and its packages the same. */
+  readonly fits: (other: Profile) => Promise<boolean>
+  /** Whether its packages are the ones it read, or a window is there to tell it of new ones. */
+  readonly current: () => Promise<boolean>
+  /** Taken out of use: what is on it finishes, what lasts is sent to the next, and it ends. */
+  readonly retire: () => void
+  /**
+   * An API session's socket path for `socket`, which holds the server for as long as it is open. A
+   * `lasting` one (VS Code's ESLint) is ended when the server is retired, and asks again.
+   */
+  readonly session: (socket: Socket, lasting: boolean) => Promise<string>
+  /** The language client on `socket` served, `own` being its profile; what takes its messages. */
+  readonly client: (socket: Socket, own: Profile) => (message: Message) => void
+  readonly stop: () => void
+}
 
 /** The ids of the requests this process makes of a window itself, whose answers go no further. */
 const OWN = "shared-tsrs:"
@@ -35,78 +51,114 @@ const SETTLED_MS = 5000
 /** How often, at most, the disk is looked over for clients that do not watch it: a tenth of the time. */
 const LOOK_MS = 2000
 
-const DIAGNOSTICS = new Set(["textDocument/diagnostic", "workspace/diagnostic"])
+const DIAGNOSTICS: ReadonlyArray<string> = Object.freeze([
+  "textDocument/diagnostic",
+  "workspace/diagnostic",
+])
+
+/** Whether `value` is a registration: what tsrs registers, or unregisters, by its id. */
+const isRegistration = (value: unknown): value is Registration =>
+  typeof field(value, "id") === "string"
+
+/** The registrations in `value`, a list of them; none where it is not one. */
+const registrationsIn = (value: unknown): ReadonlyArray<Registration> =>
+  Array.isArray(value) ? value.filter(isRegistration) : []
 
 /** `tsrs` started for the workspace at `root` as `profile` has it; `ended` is called once it is gone. */
-export const instance = (tsrs: string, root: string, profile: Profile, ended: () => void) => {
+export const instance = (
+  tsrs: string,
+  root: string,
+  profile: Profile,
+  ended: () => void,
+): Instance => {
+  // eslint-disable-next-line n/require-child-process-timeout -- tsrs runs for as long as the instance: retire and stop end it
   const child = spawn(tsrs, ["--lsp", "--stdio"], { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
   const disk = files(root)
-  const waiting = new Map<number, Waiting>()
-  const clients: Array<Client> = []
-  const sessions = new Map<Socket, boolean>()
-  const registered = new Map<string, Registration>()
-  let asked = 0
-  let retired = false
-  let looked = 0
-  let took = 0
+  /** What waits for tsrs' answers, by the id each was asked with. */
+  const waiting = MutableRef.make<ReadonlyMap<number, (message: Message) => void>>(new Map())
+  const clients = MutableRef.make<ReadonlyArray<Client>>([])
+  const sessions = MutableRef.make<ReadonlyMap<Socket, boolean>>(new Map())
+  const registered = MutableRef.make<ReadonlyMap<string, Registration>>(new Map())
+  /** What ends each client's connection, once tsrs has. */
+  const gone = MutableRef.make<ReadonlySet<() => void>>(new Set())
+  const asked = MutableRef.make(0)
+  const retired = MutableRef.make(false)
+  const looked = MutableRef.make(0)
+  const took = MutableRef.make(0)
 
   const send = (message: Message): void => {
     if (child.stdin.writable) child.stdin.write(framed(message))
   }
   const ask = async (method: string, params: unknown): Promise<Message> =>
     new Promise((resolve) => {
-      asked += 1
-      waiting.set(asked, resolve)
-      send({ id: asked, method, params })
+      const id = MutableRef.get(asked) + 1
+      MutableRef.set(asked, id)
+      MutableRef.set(waiting, withEntry(MutableRef.get(waiting), id, resolve))
+      send({ id, method, params })
     })
   const open = documents((method, params) => {
     send({ method, params })
   })
-  const windows = (): ReadonlyArray<Client> => clients.filter(({ window }) => window)
+  const windows = (): ReadonlyArray<Client> =>
+    MutableRef.get(clients).filter(({ window }) => window)
 
   /** Ends the server once it is retired and nothing is on it. */
   const settle = (): void => {
-    if (retired && clients.length === 0 && sessions.size === 0) child.kill()
+    if (
+      MutableRef.get(retired) &&
+      MutableRef.get(clients).length === 0 &&
+      MutableRef.get(sessions).size === 0
+    ) {
+      child.kill()
+    }
   }
 
   /** tsrs told of what changed on disk since it was last looked at. */
   const look = async (): Promise<void> => {
-    looked = Date.now()
+    const at = Date.now()
+    MutableRef.set(looked, at)
     const changes = await disk.changes()
-    took = Date.now() - looked
+    MutableRef.set(took, Date.now() - at)
     if (changes.length > 0) send({ method: "workspace/didChangeWatchedFiles", params: { changes } })
   }
 
   /** A request of tsrs' own: a window's to answer, else answered as by one with nothing set. */
   const requested = (message: Message): void => {
-    const params = (message.params ?? {}) as {
-      readonly items?: ReadonlyArray<unknown>
-      readonly registrations?: ReadonlyArray<Registration>
-      readonly unregisterations?: ReadonlyArray<Registration>
-    }
-    for (const one of params.registrations ?? []) registered.set(one.id, one)
-    for (const one of params.unregisterations ?? []) registered.delete(one.id)
+    const { params } = message
+    const removed = registrationsIn(field(params, "unregisterations"))
+    const added = new Map([
+      ...MutableRef.get(registered),
+      ...registrationsIn(field(params, "registrations")).map((one) => [one.id, one] as const),
+    ])
+    MutableRef.set(
+      registered,
+      new Map([...added].filter(([id]) => removed.every((one) => one.id !== id))),
+    )
     const [first, ...others] = windows()
     if (first === undefined) {
-      send({ id: message.id ?? 0, result: params.items?.map(() => null) ?? null })
+      const items = field(params, "items")
+      send({ id: message.id ?? 0, result: Array.isArray(items) ? items.map(() => null) : null })
       return
     }
     first.send(message)
     if (message.method === "workspace/configuration") return
-    for (const other of others) {
+    others.forEach((other) => {
       other.send({ ...message, id: `${OWN}${String(message.id)}` })
-    }
+    })
   }
 
   child.stdout.on(
     "data",
     reader((message) => {
       if (message.method === undefined) {
-        const answered = waiting.get(Number(message.id))
-        waiting.delete(Number(message.id))
+        const id = Number(message.id)
+        const answered = MutableRef.get(waiting).get(id)
+        MutableRef.set(waiting, withoutEntry(MutableRef.get(waiting), id))
         answered?.(message)
       } else if (message.id === undefined) {
-        for (const client of clients) client.send(message)
+        MutableRef.get(clients).forEach((client) => {
+          client.send(message)
+        })
       } else {
         requested(message)
       }
@@ -117,11 +169,16 @@ export const instance = (tsrs: string, root: string, profile: Profile, ended: ()
     process.stderr.write(`tsrs did not start: ${error.message}\n`)
     ended()
   })
-  const gone = new Set<() => void>()
   child.on("exit", () => {
-    for (const answered of waiting.values()) answered({ error: { message: "tsrs has ended" } })
-    for (const drop of gone) drop()
-    for (const socket of sessions.keys()) socket.destroy()
+    MutableRef.get(waiting).forEach((answered) => {
+      answered({ error: { message: "tsrs has ended" } })
+    })
+    MutableRef.get(gone).forEach((drop) => {
+      drop()
+    })
+    MutableRef.get(sessions).forEach((_lasting, socket) => {
+      socket.destroy()
+    })
     ended()
   })
 
@@ -143,63 +200,65 @@ export const instance = (tsrs: string, root: string, profile: Profile, ended: ()
   })()
 
   return {
-    /** Whether a window like `other` can join it: started with the same, and its packages the same. */
-    fits: async (other: Profile): Promise<boolean> =>
-      !retired && same(profile, other) && !(await disk.reinstalled()),
+    fits: async (other) =>
+      !MutableRef.get(retired) && same(profile, other) && !(await disk.reinstalled()),
 
-    /** Whether its packages are the ones it read, or a window is there to tell it of new ones. */
-    current: async (): Promise<boolean> => windows().length > 0 || !(await disk.reinstalled()),
+    current: async () => windows().length > 0 || !(await disk.reinstalled()),
 
-    /** Taken out of use: what is on it finishes, what lasts is sent to the next, and it ends. */
-    retire: (): void => {
-      retired = true
-      for (const [socket, lasting] of sessions) if (lasting) socket.destroy()
+    retire: () => {
+      MutableRef.set(retired, true)
+      MutableRef.get(sessions).forEach((lasting, socket) => {
+        if (lasting) socket.destroy()
+      })
       settle()
     },
 
-    /**
-     * An API session's socket path for `socket`, which holds the server for as long as it is open. A
-     * `lasting` one (VS Code's ESLint) is ended when the server is retired, and asks again.
-     */
-    session: async (socket: Socket, lasting: boolean): Promise<string> => {
-      sessions.set(socket, lasting)
+    session: async (socket, lasting) => {
+      MutableRef.set(sessions, withEntry(MutableRef.get(sessions), socket, lasting))
       socket.once("close", () => {
-        sessions.delete(socket)
+        MutableRef.set(sessions, withoutEntry(MutableRef.get(sessions), socket))
         settle()
       })
       await initialized
       const { result, error } = await ask("custom/initializeAPISession", {})
-      const pipe = (result as { readonly pipe?: unknown } | undefined)?.pipe
-      if (typeof pipe !== "string") throw new Error(`no session: ${JSON.stringify(error)}`)
+      const pipe = field(result, "pipe")
+      if (typeof pipe !== "string") throw new TypeError(`no session: ${JSON.stringify(error)}`)
       return pipe
     },
 
-    /** The language client on `socket` served, `own` being its profile; what takes its messages. */
-    client: (socket: Socket, own: Profile): ((message: Message) => void) => {
+    client: (socket, own) => {
       const client: Client = {
         window: watches(own),
         send: (message) => {
           if (socket.writable) socket.write(framed(message))
         },
       }
-      const ids = new Map<number | string, number>()
+      /** The id each of the client's requests was passed on to tsrs with, while it is open. */
+      const ids = MutableRef.make<ReadonlyMap<number | string, number>>(new Map())
+      const settling = MutableRef.make<NodeJS.Timeout | undefined>(undefined)
       const drop = (): void => {
         socket.destroy()
       }
-      let settling: NodeJS.Timeout | undefined
-      gone.add(drop)
-      clients.push(client)
+      MutableRef.set(gone, new Set([...MutableRef.get(gone), drop]))
+      MutableRef.set(clients, [...MutableRef.get(clients), client])
       socket.once("close", () => {
-        clearTimeout(settling)
-        gone.delete(drop)
-        clients.splice(clients.indexOf(client), 1)
+        clearTimeout(MutableRef.get(settling))
+        MutableRef.set(gone, new Set([...MutableRef.get(gone)].filter((one) => one !== drop)))
+        MutableRef.set(
+          clients,
+          MutableRef.get(clients).filter((one) => one !== client),
+        )
         open.left(client)
         // * What changes from here on is nobody's to tell: compared with this at the next look.
         if (client.window && windows().length === 0) void disk.note()
         settle()
       })
 
-      const request = async (id: number | string, method: string, params: unknown) => {
+      const request = async (
+        id: number | string,
+        method: string,
+        params: unknown,
+      ): Promise<void> => {
         if (method === "initialize") {
           const answer = await initialized
           await look()
@@ -212,29 +271,33 @@ export const instance = (tsrs: string, root: string, profile: Profile, ended: ()
           return
         }
         if (
-          DIAGNOSTICS.has(method) &&
+          DIAGNOSTICS.includes(method) &&
           windows().length === 0 &&
-          Date.now() - looked > Math.max(LOOK_MS, took * 10)
+          Date.now() - MutableRef.get(looked) > Math.max(LOOK_MS, MutableRef.get(took) * 10)
         ) {
           await look()
         }
         const answered = ask(method, params)
-        ids.set(id, asked)
+        MutableRef.set(ids, withEntry(MutableRef.get(ids), id, MutableRef.get(asked)))
         client.send({ ...(await answered), id })
-        ids.delete(id)
+        MutableRef.set(ids, withoutEntry(MutableRef.get(ids), id))
       }
 
       /** What tsrs has registered passed on to a window, whose answer is not waited for. */
       const joined = (): void => {
         if (!client.window) return
-        if (registered.size > 0) {
+        const registrations = [...MutableRef.get(registered).values()]
+        if (registrations.length > 0) {
           client.send({
             id: `${OWN}join`,
             method: "client/registerCapability",
-            params: { registrations: [...registered.values()] },
+            params: { registrations },
           })
         }
-        settling = setTimeout(() => void look(), SETTLED_MS)
+        MutableRef.set(
+          settling,
+          setTimeout(() => void look(), SETTLED_MS),
+        )
       }
 
       return (message) => {
@@ -246,8 +309,12 @@ export const instance = (tsrs: string, root: string, profile: Profile, ended: ()
         } else if (method === "exit") {
           socket.end()
         } else if (method === "$/cancelRequest") {
-          const own = ids.get((params as { readonly id: number | string }).id)
-          if (own !== undefined) send({ method, params: { id: own } })
+          const cancelled = field(params, "id")
+          const mine =
+            typeof cancelled === "string" || typeof cancelled === "number"
+              ? MutableRef.get(ids).get(cancelled)
+              : undefined
+          if (mine !== undefined) send({ method, params: { id: mine } })
         } else if (method === "initialized") {
           joined()
         } else if (!open.heard(client, method, params)) {
@@ -256,7 +323,7 @@ export const instance = (tsrs: string, root: string, profile: Profile, ended: ()
       }
     },
 
-    stop: (): void => {
+    stop: () => {
       child.kill()
     },
   }

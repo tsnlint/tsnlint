@@ -8,6 +8,7 @@
 import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
+import { field, stringOf } from "#/values"
 
 const require = createRequire(import.meta.url)
 
@@ -22,19 +23,17 @@ const platformFolder = (): string => {
 /** `name` as an executable of this platform. */
 const program = (name: string): string => (process.platform === "win32" ? `${name}.exe` : name)
 
-/** What @effect/tsgo's platform package says it carries: the version of tsrs it calls `latest`. */
-interface Upstream {
-  readonly tags?: { readonly tsrs?: { readonly latest?: string } }
-}
-
 /**
  * tsrs, the Rust port of TypeScript 7 (oxc-project/tsrs), in @effect/tsgo's build of it: the
  * version @effect/tsgo calls `latest`, named nowhere here, so it follows each upgrade. Undefined
  * where @effect/tsgo carries none.
  */
 const tsrs = (folder: string): string | undefined => {
-  const text = fs.readFileSync(path.join(folder, "lib", "upstream.json"), "utf8")
-  const version = (JSON.parse(text) as Upstream).tags?.tsrs?.latest
+  // * What @effect/tsgo's platform package says it carries: the version of tsrs it calls `latest`.
+  const upstream: unknown = JSON.parse(
+    fs.readFileSync(path.join(folder, "lib", "upstream.json"), "utf8"),
+  )
+  const version = stringOf(field(field(field(upstream, "tags"), "tsrs"), "latest"))
   return version === undefined
     ? undefined
     : path.join(folder, "artifacts", "tsrs", version, program("tsrs"))
@@ -57,7 +56,7 @@ export const native = (): string => {
   const manifest = fs.realpathSync(require.resolve("@typescript/native/package.json"))
   const platform = `@typescript/typescript-${process.platform}-${process.arch}`
   const found = createRequire(manifest).resolve(`${platform}/package.json`)
-  const { name } = JSON.parse(fs.readFileSync(found, "utf8")) as { readonly name: string }
+  const name = stringOf(field(JSON.parse(fs.readFileSync(found, "utf8")), "name"))
   if (name !== platform) return path.dirname(manifest)
   throw new Error(
     `TypeScript 7 has its own compiler here: override ${platform} with this package in pnpm-workspace.yaml`,

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // What stands where every tool looks for TypeScript 7 (install/link.mts puts it there): it starts no
 // compiler, it connects to the workspace's one tsrs (server/server.mts).
 //
@@ -10,12 +9,14 @@
 //   -b, -p              a type check or a build (compile.mts)
 //
 //   node tsc.mts <workspace>/node_modules/.typescript7 <@typescript/native's folder> ARGS...
-import { connect, type Socket } from "node:net"
-import process from "node:process"
 import { execFileSync } from "node:child_process"
+import { connect, type Socket } from "node:net"
+import { programIn } from "#/workspace"
 import { tsc } from "./compile.mts"
 import { linked, session } from "./reach.mts"
-import { programIn } from "../workspace.mts"
+
+/** How long tsrs may take to say its version. */
+const VERSION_MS = 30_000
 
 const [home = "", native = "", ...args] = process.argv.slice(2)
 
@@ -48,7 +49,7 @@ const main = async (): Promise<void> => {
     const { pipe } = await session(home)
     joined(connect(pipe))
   } else if (args[0] === "--version" || args[0] === "-v") {
-    process.stdout.write(execFileSync(programIn(home), ["--version"]))
+    process.stdout.write(execFileSync(programIn(home), ["--version"], { timeout: VERSION_MS }))
   } else {
     process.exitCode = await tsc(home, native, args)
   }

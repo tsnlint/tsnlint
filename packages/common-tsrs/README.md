@@ -7,7 +7,7 @@ dependency; this package is only what connects everything to it.
 
 ## How it works, folder by folder
 
-```
+```text
 1 install/   on pnpm install, writes our `tsc` where tools look for TypeScript 7
 
 2 connect/   what runs when a tool starts that `tsc`  ─┐

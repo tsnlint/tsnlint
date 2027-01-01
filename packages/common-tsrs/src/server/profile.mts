@@ -5,6 +5,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
+import { field, stringOf } from "#/values"
 
 /** The parts of `initialize`'s parameters tsrs acts on. */
 export interface Profile {
@@ -14,23 +15,18 @@ export interface Profile {
 }
 
 export const profileOf = (params: unknown): Profile => {
-  const { capabilities, initializationOptions, locale } = (params ?? {}) as Partial<Profile>
+  const capabilities = field(params, "capabilities")
   return {
-    capabilities: capabilities ?? {},
-    initializationOptions: initializationOptions ?? null,
-    locale: locale ?? "en",
+    capabilities: typeof capabilities === "object" && capabilities !== null ? capabilities : {},
+    initializationOptions: field(params, "initializationOptions") ?? null,
+    locale: stringOf(field(params, "locale")) ?? "en",
   }
 }
 
 /** Whether a client reports the files that change on disk, as VS Code does and Claude Code does not. */
-export const watches = ({ capabilities }: Profile): boolean => {
-  const { workspace } = capabilities as {
-    readonly workspace?: {
-      readonly didChangeWatchedFiles?: { readonly dynamicRegistration?: boolean }
-    }
-  }
-  return workspace?.didChangeWatchedFiles?.dynamicRegistration === true
-}
+export const watches = ({ capabilities }: Profile): boolean =>
+  field(field(field(capabilities, "workspace"), "didChangeWatchedFiles"), "dynamicRegistration") ===
+  true
 
 export const same = (one: Profile, other: Profile): boolean => isDeepStrictEqual(one, other)
 

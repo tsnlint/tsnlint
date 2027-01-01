@@ -27,7 +27,7 @@ export const locked = async (file: string): Promise<boolean> => {
     fs.openSync(file, O_RDWR | O_CREAT | O_NONBLOCK | O_EXLOCK, 0o600)
     return true
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EAGAIN") return false
+    if (error instanceof Error && "code" in error && error.code === "EAGAIN") return false
     throw error
   }
 }

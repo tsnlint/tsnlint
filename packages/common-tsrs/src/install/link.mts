@@ -19,7 +19,7 @@ const connector = path.join(
   import.meta.dirname,
   `../connect/tsc${path.extname(import.meta.filename)}`,
 )
-const command = ["node", connector, home, native()]
+const command = Object.freeze(["node", connector, home, native()])
 
 fs.mkdirSync(home, { recursive: true })
 const tsrs = path.join(home, "tsrs")

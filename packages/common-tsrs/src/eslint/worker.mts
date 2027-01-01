@@ -76,6 +76,7 @@ const executable = async (): Promise<string> => {
  * program answers a line of JSON and keeps the session until its stdin ends.
  */
 const session = async (inWindow: boolean): Promise<string> => {
+  // eslint-disable-next-line n/require-child-process-timeout -- the session is held for as long as this process runs
   const child = spawn(await executable(), ["--session", ...(inWindow ? ["--window"] : [])], {
     stdio: ["pipe", "pipe", "pipe"],
   })
