@@ -4,11 +4,11 @@ Lint rules on TypeScript 7 with ESLint's semantics, run on TypeScript 7's own AP
 ESLint: a `tsnlint.config.ts` per folder naming rule sets, directives, bulk suppressions, a command
 line, and the host an editor runs over its own TypeScript 7 server.
 
-| Package                          |                                                                      |
-| -------------------------------- | -------------------------------------------------------------------- |
-| [`@tsnlint/config`](packages/config) | What a rule set is built with: its shape, a builder and the default globs. No rules: build your own `tsnlint-config` on it. |
-| [`@tsnlint/core`](packages/core) | The runtime: the `tsnlint` command, its language server (`tsnlint --lsp`) and the API an editor host calls. |
-| [`tsnlint`](packages/vscode) | The VS Code extension: runs a project's own tsnlint and shows its findings. Each [release](https://github.com/tsnlint/tsnlint/releases) of it (`vscode-v*`) has its `.vsix`. |
+| Package                              |                                                                                                                                                                              |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@tsnlint/config`](packages/config) | What a rule set is built with: its shape, a builder and the default globs. No rules: build your own `tsnlint-config` on it.                                                  |
+| [`@tsnlint/core`](packages/core)     | The runtime: the `tsnlint` command, its language server (`tsnlint --lsp`) and the API an editor host calls.                                                                  |
+| [`tsnlint`](packages/vscode)         | The VS Code extension: runs a project's own tsnlint and shows its findings. Each [release](https://github.com/tsnlint/tsnlint/releases) of it (`vscode-v*`) has its `.vsix`. |
 
 Rule sets are packages of their own, built on `@tsnlint/config`, which defines the shape tsnlint
 runs; they need nothing of `@tsnlint/core`. `packages/core/example/` is one, small, which tsnlint

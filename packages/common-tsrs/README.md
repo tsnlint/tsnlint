@@ -15,13 +15,13 @@ dependency; this package is only what connects everything to it.
 4 eslint/    ESLint's way in, through connect/        ─┘
 ```
 
-| Folder         | Its job                             | Files                                                                                                                                                                                                                                                                              |
-| -------------- | ----------------------------------- | ---- |
-| `src/install/` | Writes the workspace's `tsc` | `link.mts` (the command `link-typescript7`), `find.mts` (where Effect's tsrs and TypeScript 7's package are) |
-| `lib/tsc` | Stands in for TypeScript 7's own compiler | Starts the `tsc` above |
-| `src/connect/` | Takes a tool to the server          | `tsc.mts` (the program tools start), `compile.mts` (`tsc -b`, `tsc -p`), `reach.mts` (reaches the server, starting it) |
-| `src/server/`  | Keeps the one tsrs and shares it    | `server.mts` (the process; gone a minute after its last use), `instance.mts` (tsrs and who is on it), `documents.mts` (files open in editors), `files.mts` (changes on disk no window saw), `profile.mts` (what a window can do), `messages.mts` (the protocol), `lock.mts` (one server a workspace) |
-| `src/eslint/`  | Lets ESLint's rules wait for types  | `transport.mts`, `worker.mts` |
+| Folder         | Its job                                   | Files                                                                                                                                                                                                                                                                                                |
+| -------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/install/` | Writes the workspace's `tsc`              | `link.mts` (the command `link-typescript7`), `find.mts` (where Effect's tsrs and TypeScript 7's package are)                                                                                                                                                                                         |
+| `lib/tsc`      | Stands in for TypeScript 7's own compiler | Starts the `tsc` above                                                                                                                                                                                                                                                                               |
+| `src/connect/` | Takes a tool to the server                | `tsc.mts` (the program tools start), `compile.mts` (`tsc -b`, `tsc -p`), `reach.mts` (reaches the server, starting it)                                                                                                                                                                               |
+| `src/server/`  | Keeps the one tsrs and shares it          | `server.mts` (the process; gone a minute after its last use), `instance.mts` (tsrs and who is on it), `documents.mts` (files open in editors), `files.mts` (changes on disk no window saw), `profile.mts` (what a window can do), `messages.mts` (the protocol), `lock.mts` (one server a workspace) |
+| `src/eslint/`  | Lets ESLint's rules wait for types        | `transport.mts`, `worker.mts`                                                                                                                                                                                                                                                                        |
 
 `src/workspace.mts` says where a workspace's own files and socket are; `src/index.mts` is the entry.
 

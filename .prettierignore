@@ -1,7 +1,6 @@
 pnpm-lock.yaml
 dist/
 coverage/
-*.md
 # Written by the linters
 eslint-suppressions.json
 tsnlint-suppressions.json

@@ -33,9 +33,7 @@ export const mine = (root: string): RuleSet =>
   ruleSet({
     name: "mine",
     root,
-    rules: [
-      { files: TYPESCRIPT, ignores: ["**/*.test.ts"], judge: () => noDebugger },
-    ],
+    rules: [{ files: TYPESCRIPT, ignores: ["**/*.test.ts"], judge: () => noDebugger }],
   })
 ```
 

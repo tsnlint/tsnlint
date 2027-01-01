@@ -4,7 +4,7 @@ What the local VS Code extensions beside it in `extensions/` share to serve thei
 Claude Code over MCP. Each extension imports it by name, bundles it into its `.vsix`, and serves
 its own tools on a port of its own (8790-8792), each listed in the dev-container plugin's `.mcp.json`.
 
-```
+```text
 src/mcp.ts        the MCP server: JSON-RPC dispatch over Streamable HTTP (serve, handler), one
                   POST a message answered in JSON with no session first, and the types of a tool
                   and its answers. Nothing here knows VS Code; an extension hands in its tools.
