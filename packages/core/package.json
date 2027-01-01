@@ -55,7 +55,7 @@
     "lint": "oxlint && eslint . --max-warnings 0 && node bin/tsnlint.js",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
-    "test": "node --conditions=tsnlint-source --test src/ example/",
+    "test": "node --conditions=tsnlint-source --test --test-isolation=none src/ example/",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
   },
   "dependencies": {

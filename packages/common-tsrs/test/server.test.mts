@@ -250,8 +250,9 @@ test("a client joined to another's tsrs keeps it when the other's process ends",
   const second = await editor()
   other.kill()
   await first.close()
-  // * tsrs looks for the process it was given every few seconds.
-  await sleep(12_000)
+  // * tsrs ends within 2.8-3.9 s of the process it was given ending (tsrs 7.1.0, measured over 8
+  // * runs), so 6 s is past the check that would end a tsrs given the other process.
+  await sleep(6000)
   second.tell("textDocument/didOpen", opened("export const a: number = 'x'\n"))
   const answered = await Promise.race([second.codes(A), sleep(3000, "no answer")])
   assert.deepEqual(answered, [2322])

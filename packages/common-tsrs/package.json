@@ -21,7 +21,7 @@
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "typecheck": "tsc -b",
     "lint": "oxlint && eslint . --max-warnings 0",
-    "test": "node --test test/"
+    "test": "node --test --test-isolation=none test/"
   },
   "dependencies": {
     "@effect/tsgo": "^0.79.0",
