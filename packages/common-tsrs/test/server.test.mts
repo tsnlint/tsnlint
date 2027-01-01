@@ -346,6 +346,15 @@ const allGone = async (until: number): Promise<void> => {
   await allGone(until)
 }
 
+test("its tsrs gives back what it frees at once", async () => {
+  write("src/a.ts", "export const a: number = 1\n")
+  assert.deepEqual(await tsc("-p", "."), [0, ""])
+  const [pid] = pids()
+  assert.ok(pid !== undefined)
+  const environment = fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0")
+  assert.ok(environment.includes("MIMALLOC_PURGE_DELAY=0"))
+})
+
 test("it is gone once nothing has used it", async () => {
   await allGone(Date.now() + 15_000)
   assert.equal(servers(), 0)

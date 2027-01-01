@@ -64,6 +64,14 @@ const isRegistration = (value: unknown): value is Registration =>
 const registrationsIn = (value: unknown): ReadonlyArray<Registration> =>
   Array.isArray(value) ? value.filter(isRegistration) : []
 
+/**
+ * tsrs' allocator (mimalloc) gives back what it frees at once. At its default delay it kept what a
+ * busy moment had used, and the shared tsrs lives as long as the editor: after three API sessions
+ * type-checked every project of a workspace at once, it kept 1,251 MB against 297 MB at 0, in the
+ * same time (tsrs 7.1.0, 2027-01-01; MIMALLOC_ARENA_PURGE_MULT alone changed nothing).
+ */
+const ALLOCATOR = Object.freeze({ MIMALLOC_PURGE_DELAY: "0" })
+
 /** `tsrs` started for the workspace at `root` as `profile` has it; `ended` is called once it is gone. */
 export const instance = (
   tsrs: string,
@@ -72,7 +80,11 @@ export const instance = (
   ended: () => void,
 ): Instance => {
   // eslint-disable-next-line n/require-child-process-timeout -- tsrs runs for as long as the instance: retire and stop end it
-  const child = spawn(tsrs, ["--lsp", "--stdio"], { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
+  const child = spawn(tsrs, ["--lsp", "--stdio"], {
+    cwd: root,
+    env: { ...process.env, ...ALLOCATOR },
+    stdio: ["pipe", "pipe", "inherit"],
+  })
   const disk = files(root)
   /** What waits for tsrs' answers, by the id each was asked with. */
   const waiting = MutableRef.make<ReadonlyMap<number, (message: Message) => void>>(new Map())
