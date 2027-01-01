@@ -23,11 +23,18 @@ import { apiOptions } from "@tsnlint/common-tsrs"
 import cssPlugin from "@eslint/css"
 import jsonPlugin from "@eslint/json"
 import htmlPlugin from "@html-eslint/eslint-plugin"
+import markdownPlugin from "@eslint/markdown"
+import graphqlPlugin from "@graphql-eslint/eslint-plugin"
+import tomlPlugin from "eslint-plugin-toml"
+import ymlPlugin from "eslint-plugin-yml"
+import * as tomlParser from "toml-eslint-parser"
+import * as yamlParser from "yaml-eslint-parser"
 import js from "@eslint/js"
 import eslintReact from "@eslint-react/eslint-plugin"
 import { fixupPluginRules } from "@eslint/compat"
 import vitest from "@vitest/eslint-plugin"
 import prettierOff from "eslint-config-prettier/flat"
+import prettierPlugin from "eslint-plugin-prettier"
 import {
   createTypeScriptImportResolver,
   defaultConditionNames,
@@ -79,12 +86,21 @@ export const SOURCES = frozen(["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"])
 /** The TypeScript files alone. */
 export const TYPESCRIPT = frozen(["**/*.{ts,mts,cts,tsx}"])
 
-export const TESTS = frozen(["**/*.test.{js,mjs,ts,tsx}", "**/test/**/*.{js,mjs,ts,tsx}"])
+/** The tests: every source extension (SOURCES'), as a test file or in a test/ folder. */
+export const TESTS = frozen([
+  "**/*.test.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
+  "**/test/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
+])
 
 /**
  * The rules left out of the plugins' whole sets, by why (measured on every project the day the
  * sets came on: what each would find, what it would cost).
  */
+/** eslint-plugin-yml's rules for the layout Prettier writes (its flat/prettier config's). */
+const YML_LAYOUT: ReadonlyArray<string> = Object.freeze(
+  ymlPlugin.configs["flat/prettier"].flatMap((config) => Object.keys(config.rules ?? {})),
+)
+
 export const EXCLUDED = Object.freeze({
   // One of two rules that cannot both hold, the other kept: no-ternary (unicorn's prefer-ternary),
   // one-var and sort-vars (one declaration a line), sort-imports (import-x's order), no-eq-null
@@ -222,6 +238,8 @@ export const EXCLUDED = Object.freeze({
     "html/no-trailing-spaces",
     "html/quotes",
     "html/require-closing-tags",
+    // YAML's layout, Prettier's too.
+    ...YML_LAYOUT,
   ]),
   // A change of a contract or of behaviour: null is GraphQL's, JSON's and React's (refs);
   // snake_case names are the servers' fields; an `on…` handler replaced is not a listener
@@ -251,6 +269,8 @@ export const EXCLUDED = Object.freeze({
   // types deeply readonly (every parameter, return and variable, and every declared type: 4,142 and
   // 167 findings).
   taste: Object.freeze([
+    // Metadata (a title, line numbers) on every fenced code block: the snippets need none.
+    "markdown/fenced-code-meta",
     "functional/prefer-immutable-types",
     "functional/type-declaration-immutability",
     "no-magic-numbers",
@@ -344,6 +364,24 @@ export const EXCLUDED = Object.freeze({
   // Cost without a finding: import-x's namespace check (7 s over the workspace) repeats
   // TypeScript's; a rule that cannot run without a pattern no project has (test ids).
   cost: Object.freeze(["import-x/namespace", "testing-library/consistent-data-testid"]),
+  // What the tools that read a file fix: their keys (Compose's depends_on, Actions' runs-on,
+  // pnpm's onlyBuiltDependencies) and their file names (.github/workflows/*.yml, action.yml,
+  // compose.yaml), in the case and the extension each tool documents.
+  tools: Object.freeze(["yml/key-name-casing", "yml/file-extension"]),
+  // An order the reader follows, not the alphabet: a workflow's on before its jobs, a service's
+  // image before its ports, a table's keys as its documentation lists them.
+  order: Object.freeze(["yml/sort-keys", "toml/keys-order", "toml/tables-order"]),
+  // Nothing to check until told what (a sort order, a file-name pattern, the kinds that need a
+  // description), or the schema's (relay-arguments, which reads the schema without saying so).
+  told: Object.freeze([
+    "yml/sort-sequence-values",
+    "@graphql-eslint/alphabetize",
+    "@graphql-eslint/match-document-filename",
+    "@graphql-eslint/require-description",
+    "@graphql-eslint/relay-arguments",
+  ]),
+  // A module's fragments share its one document (<Module>_<Target>, one file a module).
+  documents: Object.freeze(["@graphql-eslint/lone-executable-definition"]),
 })
 
 const EXCLUDED_RULES: ReadonlyArray<string> = Object.values(EXCLUDED).flat()
@@ -1001,6 +1039,91 @@ export function html(files: Linter.Config["files"] = ["**/*.html"]): Layer {
 }
 
 /**
+ * Markdown: every rule of @eslint/markdown on `files`, GitHub's
+ * flavour, as the repositories' READMEs and notes are written for GitHub. Prettier's layer formats
+ * them too, but where a .prettierignore keeps a document's own style (a repository's notes).
+ */
+export function markdown(files: Linter.Config["files"] = ["**/*.md"]): Layer {
+  return [
+    {
+      name: "workspace/markdown",
+      files,
+      language: "markdown/gfm",
+      plugins: { markdown: markdownPlugin },
+      rules: everyRule(markdownPlugin, "markdown", "markdown/gfm"),
+    },
+  ]
+}
+
+/**
+ * YAML: every rule of eslint-plugin-yml on `files`, less the
+ * excluded (the layout Prettier writes among them): CI workflows, Compose files, pnpm's workspace.
+ */
+export function yaml(files: Linter.Config["files"] = ["**/*.{yml,yaml}"]): Layer {
+  return [
+    {
+      name: "workspace/yaml",
+      files,
+      languageOptions: { parser: yamlParser },
+      plugins: { yml: ymlPlugin },
+      rules: everyRule(ymlPlugin, "yml"),
+    },
+  ]
+}
+
+/**
+ * TOML: every rule of eslint-plugin-toml on `files`, less the
+ * excluded: the Python packages' pyproject.toml. Prettier has no TOML, so its layout rules are
+ * the files' only formatter (`eslint --fix` writes them).
+ */
+export function toml(files: Linter.Config["files"] = ["**/*.toml"]): Layer {
+  return [
+    {
+      name: "workspace/toml",
+      files,
+      languageOptions: { parser: tomlParser },
+      plugins: { toml: tomlPlugin },
+      rules: everyRule(tomlPlugin, "toml"),
+    },
+  ]
+}
+
+/** @graphql-eslint's rules, declared with its own rule type, read as ESLint's plugin. */
+// oxlint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- @graphql-eslint's GraphQLESLintRule is ESLint's rule at run time; their declared meta.docs types differ
+const graphqlRules = frozen({ rules: graphqlPlugin.rules }) as unknown as ESLint.Plugin
+
+/** @graphql-eslint's rules that read a schema or the other documents (graphql-config's). */
+const GRAPHQL_PROJECT_RULES: ReadonlyArray<string> = Object.freeze(
+  Object.entries(graphqlPlugin.rules)
+    .filter(([, rule]) => {
+      const docs = field(field(rule, "meta"), "docs")
+      return field(docs, "requiresSchema") === true || field(docs, "requiresSiblings") === true
+    })
+    .map(([name]) => `@graphql-eslint/${name}`),
+)
+
+/**
+ * GraphQL: every rule of @graphql-eslint on `files` that reads
+ * the document alone, less the excluded: the rules that read a schema or the project's other
+ * documents need graphql-config's, which the layer does not load.
+ */
+export function graphql(files: Linter.Config["files"] = ["**/*.{graphql,graphqls}"]): Layer {
+  return [
+    {
+      name: "workspace/graphql",
+      files,
+      languageOptions: { parser: graphqlPlugin.parser },
+      plugins: { "@graphql-eslint": graphqlRules },
+      rules: Object.fromEntries(
+        Object.entries(everyRule(graphqlPlugin, "@graphql-eslint")).filter(
+          ([id]) => !GRAPHQL_PROJECT_RULES.includes(id),
+        ),
+      ),
+    },
+  ]
+}
+
+/**
  * What Node runs: every eslint-plugin-n rule on `files`, less the excluded, and Node's globals. Its
  * version is the one the package's package.json names in `engines.node` (n reads it there), so an
  * API newer than the Node the code runs on is refused: the workspace's Node for its scripts,
@@ -1135,12 +1258,45 @@ export function vscodeExtension(root: string): Layer {
     ...node(),
     ...nodeTests(),
     ...json(),
+    ...markdown(),
+    ...yaml(),
     prettier,
   ]
 }
 
-/** Last: Prettier owns formatting, so every rule that would fight it is off. */
-export const prettier: Linter.Config = prettierOff
+/**
+ * The .prettierignore files a lint run from `cwd` reads, as Prettier would: the workspace
+ * root's, which the editor and a run from the root read, and the package's own, which a run from
+ * the package reads. eslint-plugin-prettier reads only the working directory's by default, and a
+ * package's lint runs in the package.
+ */
+function prettierIgnores(cwd: string): Array<string> {
+  return [...new Set([workspaceRoot(cwd) ?? cwd, cwd])]
+    .map((dir) => path.join(dir, ".prettierignore"))
+    .filter((file) => fs.existsSync(file))
+}
+
+/**
+ * Last: Prettier owns formatting, so every rule that would fight it is off, and
+ * `prettier/prettier` reports every file Prettier would write otherwise, with the project's own
+ * Prettier and its configuration (a peer dependency) and the ignore files Prettier reads
+ * (prettierIgnores), which leave out what keeps its own style or is written by the tools. Each
+ * project's `format:check` (`prettier --check .`) checked that apart from lint until
+ * 2027-01-01.
+ */
+export const prettier: Linter.Config = frozen({
+  ...prettierOff,
+  name: "workspace/prettier",
+  plugins: frozen({ prettier: prettierPlugin }),
+  rules: frozen({
+    ...prettierOff.rules,
+    "prettier/prettier": [
+      "error",
+      {},
+      { fileInfoOptions: { ignorePath: prettierIgnores(process.cwd()) } },
+    ],
+  }),
+})
 
 export { converted, eslintNames, KEPT_IN_ESLINT, oxlint, withoutOxlintRules } from "./oxlint.ts"
 export { cachedOxlint, oxlintRoot, RUN_OPTIONS } from "./oxlintRun.ts"
