@@ -79,7 +79,7 @@ As ESLint settles its own, alike for every rule set:
 
 ## The command line
 
-```
+```text
 tsnlint [--suppress-all | --suppress-rule RULE... | --prune-suppressions]
         [--pass-on-unpruned-suppressions] [tsconfig.json]
 tsnlint --lsp

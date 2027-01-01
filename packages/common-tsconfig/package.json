@@ -4,6 +4,10 @@
   "version": "0.1.1",
   "description": "The TypeScript compiler options every TypeScript project of the workspace type-checks with: base.json (the strictest checks), node.json (code Node runs, its types stripped) and browser.json (code a bundler serves to browsers)",
   "type": "module",
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "check": "pnpm run lint"
+  },
   "exports": {
     "./base.json": "./base.json",
     "./node.json": "./node.json",
@@ -16,9 +20,5 @@
     "base.json",
     "node.json",
     "browser.json"
-  ],
-  "scripts": {
-    "check": "pnpm run format:check",
-    "format:check": "prettier --check . --ignore-path ../../.prettierignore"
-  }
+  ]
 }

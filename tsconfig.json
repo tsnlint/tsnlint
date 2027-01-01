@@ -6,10 +6,10 @@
   "files": [],
   "references": [
     {
-      "path": "packages/common-tsconfig"
+      "path": "packages/common-eslint-config"
     },
     {
-      "path": "packages/common-eslint-config"
+      "path": "packages/common-tsrs"
     },
     {
       "path": "packages/config"
@@ -19,6 +19,9 @@
     },
     {
       "path": "packages/vscode"
+    },
+    {
+      "path": "scripts"
     }
   ]
 }

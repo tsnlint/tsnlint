@@ -15,9 +15,8 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -b",
     "format": "prettier --write . --ignore-path ../../../.prettierignore",
-    "format:check": "prettier --check . --ignore-path ../../../.prettierignore",
     "test": "node --conditions=workspace-source --conditions=tsnlint-source --test --test-concurrency=1 test/*.test.ts",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "e2e": "pnpm run build && node --conditions=workspace-source --conditions=tsnlint-source e2e/claude.ts"
   },
   "dependencies": {

@@ -18,7 +18,9 @@ const PACKAGES = path.join(ROOT, "packages")
 /** Where CI's dry run writes the version each package is about to be released as. */
 const PENDING = process.env.RELEASE_VERSIONS ?? "/tmp/release-versions"
 /** The dependency fields a published package is installed by. */
-const FIELDS = ["dependencies", "peerDependencies", "optionalDependencies"] as const
+const FIELDS = Object.freeze(["dependencies", "peerDependencies", "optionalDependencies"] as const)
+/** How long git may take to list the tags. */
+const GIT_MS = 30_000
 
 interface Manifest {
   readonly name: string
@@ -26,18 +28,30 @@ interface Manifest {
   readonly [field: string]: unknown
 }
 
-const read = (file: string): Manifest => JSON.parse(fs.readFileSync(file, "utf8")) as Manifest
+/** Whether `value` is a package's manifest: an object with its name. */
+const isManifest = (value: unknown): value is Manifest =>
+  typeof value === "object" && value !== null && typeof Reflect.get(value, "name") === "string"
+
+const read = (file: string): Manifest => {
+  const manifest: unknown = JSON.parse(fs.readFileSync(file, "utf8"))
+  if (!isManifest(manifest)) throw new TypeError(`${file}: no package's manifest`)
+  return manifest
+}
 
 /** The workspace's packages under packages/, by name: their folder and whether they publish. */
-const workspace = new Map(
-  fs
-    .readdirSync(PACKAGES)
-    .filter((folder) => fs.existsSync(path.join(PACKAGES, folder, "package.json")))
-    .map((folder) => {
-      const manifest = read(path.join(PACKAGES, folder, "package.json"))
-      return [manifest.name, { folder, published: manifest.private !== true }] as const
-    }),
-)
+const workspace = (): ReadonlyMap<
+  string,
+  { readonly folder: string; readonly published: boolean }
+> =>
+  new Map(
+    fs
+      .readdirSync(PACKAGES)
+      .filter((folder) => fs.existsSync(path.join(PACKAGES, folder, "package.json")))
+      .map((folder) => {
+        const manifest = read(path.join(PACKAGES, folder, "package.json"))
+        return [manifest.name, { folder, published: manifest.private !== true }] as const
+      }),
+  )
 
 /** The version `folder`'s package is released as: about to be, else last. */
 const releasedVersion = (folder: string): string | undefined => {
@@ -46,32 +60,44 @@ const releasedVersion = (folder: string): string | undefined => {
   const tags = execFileSync("git", ["tag", "--list", `${folder}-v*`, "--sort=-v:refname"], {
     cwd: ROOT,
     encoding: "utf8",
+    timeout: GIT_MS,
   })
-  return tags.split("\n")[0]?.slice(`${folder}-v`.length) || undefined
+  const [newest = ""] = tags.split("\n", 1)
+  const version = newest.slice(`${folder}-v`.length)
+  return version === "" ? undefined : version
 }
 
-const folder = process.argv[2]
-if (folder === undefined)
-  throw new Error("usage: release-dependencies.mts <folder under packages/>")
-const file = path.join(PACKAGES, folder, "package.json")
-const manifest = read(file)
+/** `folder`'s package.json with its `workspace:` ranges written as released versions. */
+const main = (folder: string | undefined): void => {
+  if (folder === undefined)
+    throw new Error("usage: release-dependencies.mts <folder under packages/>")
+  const packages = workspace()
+  const file = path.join(PACKAGES, folder, "package.json")
+  const manifest = read(file)
+  const written = Object.fromEntries(
+    FIELDS.flatMap((field) => {
+      const ranges = manifest[field]
+      if (typeof ranges !== "object" || ranges === null) return []
+      const pinned = Object.entries(ranges).map(([name, range]: readonly [string, unknown]) => {
+        if (typeof range !== "string" || !range.startsWith("workspace:"))
+          return [name, range] as const
+        const own = packages.get(name)
+        if (own?.published !== true) {
+          throw new Error(
+            `${manifest.name}: ${field}.${name} is no public package of the workspace`,
+          )
+        }
+        const version = releasedVersion(own.folder)
+        if (version === undefined) {
+          throw new Error(`${manifest.name}: ${name} is not released yet (no ${own.folder}-v* tag)`)
+        }
+        console.log(`${manifest.name}: ${field}.${name} ${range} -> ^${version}`)
+        return [name, `^${version}`] as const
+      })
+      return [[field, Object.fromEntries(pinned)] as const]
+    }),
+  )
+  fs.writeFileSync(file, `${JSON.stringify({ ...manifest, ...written }, null, 2)}\n`)
+}
 
-const written = Object.fromEntries(
-  FIELDS.filter((field) => typeof manifest[field] === "object").map((field) => {
-    const ranges = manifest[field] as Readonly<Record<string, string>>
-    const pinned = Object.entries(ranges).map(([name, range]) => {
-      if (!range.startsWith("workspace:")) return [name, range] as const
-      const own = workspace.get(name)
-      if (own?.published !== true)
-        throw new Error(`${manifest.name}: ${field}.${name} is no public package of the workspace`)
-      const version = releasedVersion(own.folder)
-      if (version === undefined)
-        throw new Error(`${manifest.name}: ${name} is not released yet (no ${own.folder}-v* tag)`)
-      console.log(`${manifest.name}: ${field}.${name} ${range} -> ^${version}`)
-      return [name, `^${version}`] as const
-    })
-    return [field, Object.fromEntries(pinned)]
-  }),
-)
-
-fs.writeFileSync(file, `${JSON.stringify({ ...manifest, ...written }, null, 2)}\n`)
+main(process.argv.at(2))

@@ -2,15 +2,18 @@
   "name": "tsnlint-monorepo",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.22"
+  },
   "packageManager": "pnpm@11.28.11",
   "scripts": {
     "check": "turbo run check --concurrency=1",
     "build": "turbo run build --concurrency=1",
     "typecheck": "turbo run typecheck --concurrency=1",
     "lint": "turbo run lint --concurrency=1",
+    "lint:root": "eslint -c eslint.config.ts . --max-warnings 0",
     "test": "turbo run test --concurrency=1",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "postinstall": "link-typescript7",
     "release": "pnpm --filter ./packages/config --filter ./packages/core --filter ./packages/vscode exec semantic-release",
     "package": "pnpm --filter './.devcontainer/extensions/*' run package",
@@ -28,6 +31,7 @@
     "@semantic-release/npm": "13.2.0",
     "@semantic-release/release-notes-generator": "14.1.1",
     "@tsnlint/common-eslint-config": "workspace:*",
+    "@tsnlint/common-tsconfig": "workspace:*",
     "@tsnlint/common-tsrs": "workspace:*",
     "@types/node": "^26.6.11",
     "conventional-changelog-conventionalcommits": "^8.0.0",

@@ -5,19 +5,31 @@
   "globalPassThroughEnv": ["CI", "VITEST_MAX_WORKERS", "NODE_OPTIONS"],
   "tasks": {
     "check": {
-      "dependsOn": ["^check"],
+      "dependsOn": ["^check", "//#lint:root"],
       "outputs": ["dist/**"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "lint": {},
+    "lint": {
+      "dependsOn": ["//#lint:root"]
+    },
     "test": {
       "dependsOn": ["^check"]
     },
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
+    },
+    "//#lint:root": {
+      "inputs": [
+        "**",
+        "!packages/**",
+        "!.devcontainer/extensions/**",
+        "!.devcontainer/plugins/**",
+        "packages/common-eslint-config/src/**",
+        "packages/common-eslint-config/package.json"
+      ]
     }
   }
 }
