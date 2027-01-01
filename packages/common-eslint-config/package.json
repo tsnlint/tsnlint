@@ -21,7 +21,7 @@
     "typecheck": "tsc -b",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../../.prettierignore",
-    "test": "node --test src/",
+    "test": "node --test --test-isolation=none src/",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test"
   },
   "dependencies": {
